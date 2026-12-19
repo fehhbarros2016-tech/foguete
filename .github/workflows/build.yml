@@ -1,0 +1,77 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sensores (FogueteHw / LibreHardwareMonitor + PawnIO)
+        run: dotnet publish sidecar/FogueteHw/FogueteHw.csproj -c Release -o bin/hw
+
+      - name: PresentMon (FPS) e PawnIO (driver)
+        shell: pwsh
+        run: |
+          gh release download -R GameTechDev/PresentMon -p 'PresentMon-*-x64.exe' -D pm --clobber
+          $pm = Get-ChildItem pm -Filter 'PresentMon-*-x64.exe' | Sort-Object Length | Select-Object -First 1
+          Copy-Item $pm.FullName bin/PresentMon.exe
+          gh release download -R namazso/PawnIO.Setup -p 'PawnIO_setup.exe' -D bin --clobber
+          Remove-Item bin/.gitkeep -EA 0
+          Get-ChildItem bin -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+
+      - run: npm install
+      - name: Compilar instalador
+        run: npx tauri build
+
+      - name: Teste rápido (instala, abre, confere processos)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          "Instalador: $($setup.Name) $([math]::Round($setup.Length/1MB,1)) MB"
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:ProgramFiles\Foguete" -Filter 'foguete*.exe' -Recurse | Select-Object -First 1
+          if (-not $exe) { throw 'app não instalado' }
+          Get-ChildItem "$env:ProgramFiles\Foguete" -Recurse | Select-Object FullName | Format-Table -AutoSize
+          # ponte de sensores sozinha
+          $psi = New-Object Diagnostics.ProcessStartInfo "$env:ProgramFiles\Foguete\bin\hw\FogueteHw.exe"
+          $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.UseShellExecute = $false
+          $p = [Diagnostics.Process]::Start($psi)
+          $p.StandardInput.WriteLine('rate 500')
+          $line = $p.StandardOutput.ReadLine()
+          "Sensores: $($line.Substring(0, [math]::Min(300, $line.Length)))"
+          $p.StandardInput.WriteLine('quit'); $p.WaitForExit(5000) | Out-Null
+          if (-not $line.StartsWith('{"hw"')) { throw 'ponte de sensores não respondeu' }
+          # app completo
+          $app = Start-Process $exe.FullName -PassThru
+          Start-Sleep 12
+          if ($app.HasExited) { throw "app fechou sozinho (código $($app.ExitCode))" }
+          Get-Process foguete*, FogueteHw -EA 0 | Select-Object Name, Id, WorkingSet64 | Format-Table -AutoSize
+          Stop-Process -Name FogueteHw, foguete -Force -EA 0
+          "OK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Foguete-setup
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: src-tauri/target/release/bundle/nsis/*-setup.exe

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Foguete Overlay</title>
+<style>
+html,body{margin:0;background:transparent;overflow:hidden;user-select:none}
+#o{display:inline-block;margin:4px;padding:7px 10px;border-radius:9px;background:rgba(5,7,10,.62);border:1px solid rgba(255,255,255,.08);
+  font:600 12px/1.5 Consolas,'Cascadia Mono',monospace;color:#e9eef5;min-width:140px;text-shadow:0 1px 2px #000}
+#o.edit{outline:2px dashed #2bf08a;cursor:move}
+.l{display:flex;justify-content:space-between;gap:14px}
+.k{color:#8a94a3}
+.fps{color:#2bf08a;font-size:16px}
+.hot{color:#ff4d5e;animation:b 1s infinite}
+@keyframes b{50%{opacity:.35}}
+.app{color:#566070;font-size:10px;text-align:right}
+</style>
+</head>
+<body>
+<div id="o"></div>
+<script>
+{
+const T = window.__TAURI__, o = document.getElementById('o');
+const LS = {get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}, set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const N = {fps:'FPS',low:'1% low',cpu:'CPU',gpu:'GPU',ct:'CPU °C',gt:'GPU °C',ram:'RAM',vram:'VRAM',clk:'GPU MHz',ping:'Ping',fan:'Fans'};
+const r = v => v==null ? '—' : Math.round(v);
+let cfg = LS.get('ovl',{fps:1,low:1,cpu:1,gpu:1,ct:1,gt:1,ram:1,vram:1,clk:0,ping:1,fan:0});
+let al = LS.get('alerts',{cpu:85,gpu:80});
+function edit(){ o.classList.toggle('edit', !!LS.get('ovlEdit',false)) }
+addEventListener('storage', e => { if(e.key==='ovl') cfg=LS.get('ovl',cfg); if(e.key==='alerts') al=LS.get('alerts',al); if(e.key==='ovlEdit') edit() });
+o.addEventListener('mousedown', () => { if (o.classList.contains('edit')) T.window.getCurrentWindow().startDragging() });
+edit();
+
+async function tick(){
+  let L; try { L = await T.core.invoke('live') } catch { return }
+  const hot = (v,lim) => v!=null && v>=lim ? ` class="hot"` : '';
+  const fan = (L.controls||[]).map(c=>c.v).filter(v=>v!=null);
+  const V = {
+    fps: `<span class="fps">${r(L.fps)}</span>`, low: r(L.low),
+    cpu: r(L.cpu)+'%', gpu: L.gpu==null?'—':r(L.gpu)+'%',
+    ct: `<span${hot(L.cpu_t,al.cpu)}>${r(L.cpu_t)}°</span>`, gt: `<span${hot(L.gpu_t,al.gpu)}>${r(L.gpu_t)}°</span>`,
+    ram: (L.ram_used||0).toFixed(1)+'G', vram: L.vram==null?'—':(L.vram/1024).toFixed(1)+'G',
+    clk: r(L.gpu_clk), ping: L.ping==null?'—':L.ping+'ms', fan: fan.length?r(Math.max(...fan))+'%':'—'
+  };
+  o.innerHTML = Object.keys(N).filter(k=>cfg[k]).map(k=>`<div class="l"><span class="k">${N[k]}</span><span>${V[k]}</span></div>`).join('')
+    + (L.fps_app ? `<div class="app">${L.fps_app.replace(/[<>&]/g,'')}</div>` : '');
+  // medição do comparador de jogos
+  const s = LS.get('sess', null);
+  if (s && s.on && L.fps) {
+    s.n++; s.fps += L.fps; s.ct += L.cpu_t||0; s.gt += L.gpu_t||0;
+    s.lows = (s.lows||[]).concat(L.low||L.fps).slice(-600);
+    s.lowMin = s.lows.reduce((a,b)=>a+b,0)/s.lows.length; // média do 1% low no período
+    s.app = L.fps_app || s.app;
+    LS.set('sess', s);
+  }
+}
+tick(); setInterval(tick, 1000);
+}
+</script>
+</body>
+</html>

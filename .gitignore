@@ -1,0 +1,8 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+bin/*
+!bin/.gitkeep
+sidecar/**/bin/
+sidecar/**/obj/
+icon.png
