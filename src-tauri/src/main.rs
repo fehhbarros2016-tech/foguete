@@ -682,7 +682,7 @@ fn selftest(path: &str) {
     let mut r = serde_json::Map::new();
     let checks = [("ram", "run_check ram"), ("rebar", "run_check rebar")];
     for (k, script) in [("info", INFO_PS), ("startup", STARTUP_PS), ("programs", PROGRAMS_PS)] {
-        r.insert(k.into(), match ps(script) { Ok(o) => serde_json::from_str::<Value>(&o).map(|v| json!({"ok": true, "len": v.to_string().len(), "sample": v.to_string().chars().take(400).collect::<String>()})).unwrap_or_else(|e| json!({"ok": false, "json_err": e.to_string(), "raw": o.chars().take(400).collect::<String>()})), Err(e) => json!({"ok": false, "err": e}) });
+        r.insert(k.into(), match ps(script) { Ok(o) => serde_json::from_str::<Value>(&o).map(|v| json!({"ok": true, "len": v.to_string().len(), "value": if k == "info" { v.clone() } else { Value::Null }, "sample": v.to_string().chars().take(400).collect::<String>()})).unwrap_or_else(|e| json!({"ok": false, "json_err": e.to_string(), "raw": o.chars().take(400).collect::<String>()})), Err(e) => json!({"ok": false, "err": e}) });
     }
     let _ = checks;
     for t in serde_json::from_str::<Value>(TWEAKS).unwrap()["items"].as_array().unwrap() {

@@ -69,7 +69,7 @@ jobs:
           $st
           $j = $st | ConvertFrom-Json
           if (-not $j.info.ok) { throw "leitura do hardware falhou: $($j.info.err)$($j.info.json_err)" }
-          $inf = $j.info.sample | ConvertFrom-Json -EA 0
+          $inf = $j.info.value
           "CPU=$($inf.cpu) | GPU=$($inf.gpu) | MB=$($inf.mb) | RAM=$($inf.ramGb) GB $($inf.ramSpd) MT/s ($($inf.ramSticks) pentes) | OS=$($inf.os) | erros=$($inf.errors | ConvertTo-Json -Compress)"
           $bad = $j.PSObject.Properties | ? { $_.Name -like 'sintaxe:*' }
           if ($bad) { throw "scripts com erro de sintaxe: $($bad.Name -join ', ')" }
