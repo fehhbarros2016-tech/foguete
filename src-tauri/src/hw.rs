@@ -42,6 +42,8 @@ pub struct Live {
     pub standby_mb: Option<u64>,
     pub sensors: bool,
     pub bridge: String,
+    #[serde(skip)]
+    pub gpu_name: String,
     pub age_ms: u64,
 }
 
@@ -177,6 +179,7 @@ fn parse_lhm(v: &Value, l: &mut Live) {
                 }
             }
             t if t.starts_with("Gpu") => {
+                l.gpu_name = hn.to_string();
                 l.gpu_t = find("Temperature", "GPU Core");
                 l.gpu = find("Load", "GPU Core");
                 l.gpu_clk = find("Clock", "GPU Core");

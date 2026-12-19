@@ -29,51 +29,82 @@ fn tweak(id: &str) -> Option<Value> {
 /* ---------------- info estática ---------------- */
 const INFO_PS: &str = r#"
 $ErrorActionPreference='SilentlyContinue'
-$E=@{}
-# cada campo é lido separado: se um falhar, só ele fica vazio
-function F($n,$sb){ try { $v = & $sb; $v } catch { $E[$n] = $_.Exception.Message; $null } }
-$os   = F 'os'   { Get-CimInstance Win32_OperatingSystem }
-$cv   = F 'cv'   { Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' }
-$cpu  = F 'cpu'  { Get-CimInstance Win32_Processor | Select -First 1 }
-$gpus = F 'gpus' { @(Get-CimInstance Win32_VideoController | ? { "$($_.Name)" -notmatch 'Basic|Remote|Virtual|Parsec|Meta' }) }
-$gpu  = F 'gpu'  { $gpus | Sort-Object @{e={ $n="$($_.Name)"; if($n -match 'NVIDIA|GeForce|RTX|GTX'){0}elseif($n -match 'AMD|Radeon'){1}else{2} }} | Select -First 1 }
-$mb   = F 'mb'   { Get-CimInstance Win32_BaseBoard | Select -First 1 }
-$bios = F 'bios' { Get-CimInstance Win32_BIOS | Select -First 1 }
-$ram  = F 'ram'  { @(Get-CimInstance Win32_PhysicalMemory) }
-$nics = F 'nics' { @(Get-NetAdapter -Physical) }
-$up   = F 'up'   { $nics | ? Status -eq 'Up' | Sort-Object ifIndex | Select -First 1 }
-$isWifi={ param($n) "$($n.PhysicalMediaType)" -match '802\.11' -or "$($n.InterfaceDescription)" -match 'Wi-?Fi|Wireless|WLAN|802\.11' }
+$E=[ordered]@{}
+function F($n,$sb){ try { & $sb } catch { $E[$n] = "$($_.Exception.Message)"; $null } }
+function CIM($c){ Get-CimInstance $c -ErrorAction Stop }
+function REG($p,$n){ (Get-ItemProperty $p -Name $n -EA 0).$n }
+$wmi = $true; try { $null = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop } catch { $wmi = $false; $E['wmi'] = "$($_.Exception.Message)" }
+
+# --- Windows (registro, não depende do WMI)
+$nt='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+$prod="$(REG $nt ProductName)"; $build=[int]"$(REG $nt CurrentBuild)"
+if($build -ge 22000){ $prod=$prod -replace 'Windows 10','Windows 11' }
+$osName=("$prod $(REG $nt DisplayVersion)").Trim()
+
+# --- Processador (registro)
+$cp='HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0'
+$cpuName="$(REG $cp ProcessorNameString)".Trim(); $cpuMhz=[int]"$(REG $cp '~MHz')"; $cpuVen="$(REG $cp VendorIdentifier)"
+$cores=$null; if($wmi){ $c = F 'cpu' { CIM Win32_Processor | Select -First 1 }; if($c){ $cores="$($c.NumberOfCores) núcleos / $($c.NumberOfLogicalProcessors) threads"; if(-not $cpuName){$cpuName="$($c.Name)".Trim()} } }
+
+# --- Placa-mãe e BIOS (registro)
+$bp='HKLM:\HARDWARE\DESCRIPTION\System\BIOS'
+$mbName=("$(REG $bp BaseBoardManufacturer) $(REG $bp BaseBoardProduct)").Replace('ASUSTeK COMPUTER INC.','ASUS').Replace('Micro-Star International Co., Ltd.','MSI').Replace('Gigabyte Technology Co., Ltd.','Gigabyte').Trim()
+$biosV="$(REG $bp BIOSVersion)"
+
+# --- Placa de vídeo (classe de vídeo no registro)
+$gl=@(); Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}' -EA 0 | ? { $_.PSChildName -match '^\d{4}$' } | % {
+  $p=Get-ItemProperty $_.PSPath -EA 0; $n="$($p.DriverDesc)"
+  if($n -and $n -notmatch 'Basic|Remote|Virtual|Parsec|Meta|Indirect'){ $gl += [pscustomobject]@{Name=$n; Ver="$($p.DriverVersion)"} } }
+$gpu=$gl | Sort-Object @{e={ if($_.Name -match 'NVIDIA|GeForce|RTX|GTX'){0}elseif($_.Name -match 'AMD|Radeon'){1}else{2} }} | Select -First 1
 $gn="$($gpu.Name)"
 $gv=if($gn -match 'NVIDIA|GeForce'){'nvidia'}elseif($gn -match 'AMD|Radeon'){'amd'}elseif($gn -match 'Intel'){'intel'}else{'outro'}
-$r=[ordered]@{
- pcName  = "$env:COMPUTERNAME"
- os      = F 'os.name' { ("$($os.Caption) $($cv.DisplayVersion)").Replace('Microsoft ','').Trim() }
- build   = F 'build'   { [int]"$($os.BuildNumber)" }
- cpu     = F 'cpu.name'{ "$($cpu.Name)".Trim() }
- cpuVendor = $(if("$($cpu.Manufacturer)" -match 'AMD'){'amd'}else{'intel'})
- cores   = F 'cores'   { "$($cpu.NumberOfCores) núcleos / $($cpu.NumberOfLogicalProcessors) threads" }
- cpuMax  = F 'cpuMax'  { [int]$cpu.MaxClockSpeed }
- gpu     = $gn
- gpuVendor = $gv
- gpus    = F 'gpus.list' { @($gpus | % { "$($_.Name)" }) }
- drv     = F 'drv' { $d=$null; if($gv -eq 'nvidia' -and (Get-Command nvidia-smi -EA 0)){ $d = "$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>$null)".Trim() }; if($d){"NVIDIA $d"}else{"$($gpu.DriverVersion)"} }
- mb      = F 'mb.name' { ("$($mb.Manufacturer) $($mb.Product)").Replace('ASUSTeK COMPUTER INC.','ASUS').Replace('Micro-Star International Co., Ltd.','MSI').Replace('Gigabyte Technology Co., Ltd.','Gigabyte').Trim() }
- bios    = "$($bios.SMBIOSBIOSVersion)"
- ramGb   = F 'ramGb'  { [math]::Round((($ram | Measure-Object Capacity -Sum).Sum)/1GB) }
- ramSpd  = F 'ramSpd' { [int](($ram | Select -First 1).ConfiguredClockSpeed) }
- ramMax  = F 'ramMax' { [int](($ram | Select -First 1).Speed) }
- ramSticks = @($ram).Count
- disks   = F 'disks' { @(Get-PhysicalDisk | % { $t="$($_.MediaType)"; if(($t -eq 'Unspecified' -or -not $t) -and "$($_.BusType)" -eq 'NVMe'){$t='SSD'}; [ordered]@{name="$($_.FriendlyName)".Trim(); type=$t; bus="$($_.BusType)"; gb=[math]::Round($_.Size/1GB)} }) }
- net     = $(if($up){"$($up.InterfaceDescription) · $($up.LinkSpeed)"}else{'sem conexão'})
- netType = $(if(-not $up){'none'}elseif(& $isWifi $up){'wifi'}else{'ethernet'})
- hasWifi = [bool]($nics | ? { & $isWifi $_ })
- laptop  = F 'laptop' { [bool](Get-CimInstance Win32_Battery) }
- touch   = F 'touch'  { [bool](Get-PnpDevice -PresentOnly -EA 0 | ? { "$($_.FriendlyName)" -match 'touch screen|tela sensível ao toque|HID-compliant pen|caneta' }) }
- sysFree = F 'sysFree' { $d=Get-PSDrive ("$env:SystemDrive".TrimEnd(':')); [math]::Round($d.Free/1GB,1) }
- sysUsed = F 'sysUsed' { $d=Get-PSDrive ("$env:SystemDrive".TrimEnd(':')); [math]::Round($d.Used/1GB,1) }
-}
-$r.errors = $E
-$r | ConvertTo-Json -Compress -Depth 4
+$drv="$($gpu.Ver)"; if($gv -eq 'nvidia' -and (Get-Command nvidia-smi -EA 0)){ $d=F 'nvsmi' { "$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>$null)".Trim() }; if($d){$drv="NVIDIA $d"} }
+
+# --- RAM: tabela SMBIOS crua (tipo 17), não depende do WMI
+$sticks=0; $spd=0; $max=0; $ramMb=0
+try {
+  $raw=(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\mssmbios\Data' -Name SMBiosData -EA Stop).SMBiosData
+  $i=8
+  while($i -lt $raw.Length - 4){
+    $t=$raw[$i]; $len=$raw[$i+1]; if($len -lt 4){break}
+    if($t -eq 17 -and $len -ge 0x17){
+      $size=[BitConverter]::ToUInt16($raw,$i+0x0C)
+      if($size -ne 0 -and $size -ne 0xFFFF){
+        $mbv = if($size -eq 0x7FFF -and $len -ge 0x20){ [BitConverter]::ToUInt32($raw,$i+0x1C) } elseif($size -band 0x8000){ ($size -band 0x7FFF)/1024 } else { $size }
+        $ramMb += $mbv; $sticks++
+        $s1=[BitConverter]::ToUInt16($raw,$i+0x15); if($s1 -gt $max){$max=$s1}
+        if($len -ge 0x22){ $s2=[BitConverter]::ToUInt16($raw,$i+0x20); if($s2 -gt $spd){$spd=$s2} }
+      }
+    }
+    if($t -eq 127){break}
+    $j=$i+$len; while($j -lt $raw.Length-1 -and -not ($raw[$j] -eq 0 -and $raw[$j+1] -eq 0)){$j++}; $i=$j+2
+  }
+} catch { $E['smbios'] = "$($_.Exception.Message)" }
+if(-not $spd){$spd=$max}
+
+# --- Discos e rede (Storage/NetAdapter, também fora do Win32 WMI clássico)
+$disks = F 'disks' { @(Get-PhysicalDisk | ? { $_.Size -gt 1GB } | % { $t="$($_.MediaType)"; if(($t -eq 'Unspecified' -or -not $t) -and "$($_.BusType)" -eq 'NVMe'){$t='SSD'}; if($t -eq 'Unspecified'){$t='Disco'}; [ordered]@{name="$($_.FriendlyName)".Trim(); type=$t; bus="$($_.BusType)"; gb=[math]::Round($_.Size/1GB)} }) }
+$nics = F 'nics' { @(Get-NetAdapter -Physical) }
+$up = $nics | ? Status -eq 'Up' | Sort-Object ifIndex | Select -First 1
+$isWifi={ param($n) "$($n.PhysicalMediaType)" -match '802\.11' -or "$($n.InterfaceDescription)" -match 'Wi-?Fi|Wireless|WLAN|802\.11' }
+$drive = Get-PSDrive ("$env:SystemDrive".TrimEnd(':'))
+
+[ordered]@{
+ pcName="$env:COMPUTERNAME"; os=$osName; build=$build
+ cpu=$cpuName; cpuVendor=$(if($cpuVen -match 'AMD'){'amd'}else{'intel'}); cores=$cores; cpuMax=$cpuMhz
+ gpu=$gn; gpuVendor=$gv; gpus=@($gl | % Name); drv=$drv
+ mb=$mbName; bios=$biosV
+ ramGb=$(if($ramMb){[math]::Round($ramMb/1024)}else{$null}); ramSpd=$(if($spd){$spd}else{$null}); ramMax=$(if($max){$max}else{$null}); ramSticks=$sticks
+ disks=$disks
+ net=$(if($up){"$($up.InterfaceDescription) · $($up.LinkSpeed)"}else{'sem conexão'})
+ netType=$(if(-not $up){'none'}elseif(& $isWifi $up){'wifi'}else{'ethernet'})
+ hasWifi=[bool]($nics | ? { & $isWifi $_ })
+ laptop=$(if($wmi){[bool](F 'bat' { CIM Win32_Battery })}else{$false})
+ touch=[bool](F 'touch' { Get-PnpDevice -PresentOnly -EA Stop | ? { "$($_.FriendlyName)" -match 'touch screen|tela sensível ao toque|HID-compliant pen|caneta' } })
+ sysFree=[math]::Round($drive.Free/1GB,1); sysUsed=[math]::Round($drive.Used/1GB,1)
+ wmiOk=$wmi
+ errors=$E
+} | ConvertTo-Json -Compress -Depth 4
 "#;
 
 #[tauri::command]
@@ -84,7 +115,31 @@ async fn get_info(app: TState<'_, App>, fresh: Option<bool>) -> Result<Value, St
         }
     }
     let out = tauri::async_runtime::spawn_blocking(|| ps(INFO_PS)).await.map_err(|e| e.to_string())??;
-    let v: Value = serde_json::from_str(&out).map_err(|e| format!("info: {e}"))?;
+    let mut v: Value = serde_json::from_str(&out).map_err(|e| format!("info: {e}"))?;
+    {
+        use sysinfo::System;
+        let mut sys = System::new();
+        sys.refresh_cpu_all();
+        sys.refresh_memory();
+        let empty = |k: &str, v: &Value| v[k].is_null() || v[k].as_str() == Some("") || v[k].as_i64() == Some(0);
+        if empty("cpu", &v) {
+            if let Some(c) = sys.cpus().first() { v["cpu"] = json!(c.brand().trim()); }
+        }
+        if empty("cores", &v) {
+            let phys = sys.physical_core_count().unwrap_or(0);
+            v["cores"] = json!(format!("{} núcleos / {} threads", phys, sys.cpus().len()));
+        }
+        if empty("ramGb", &v) {
+            v["ramGb"] = json!((sys.total_memory() as f64 / 1_073_741_824.0).round());
+        }
+        if empty("gpu", &v) {
+            let gname = app.hw.lock().unwrap().live.gpu_name.clone();
+            if !gname.is_empty() {
+                v["gpuVendor"] = json!(if gname.contains("NVIDIA") { "nvidia" } else if gname.contains("AMD") || gname.contains("Radeon") { "amd" } else { "outro" });
+                v["gpu"] = json!(gname);
+            }
+        }
+    }
     *app.info.lock().unwrap() = Some(v.clone());
     Ok(v)
 }

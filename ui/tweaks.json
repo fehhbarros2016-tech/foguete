@@ -1552,6 +1552,27 @@
     "r": "Em PC com tela touch ou caneta, não use (por isso fica indisponível nesses PCs).",
     "u": "Serviço e política voltam como eram."
    }
+  },
+  {
+   "id": "wmi",
+   "tab": "ferramentas",
+   "grp": "Reparo",
+   "req": [],
+   "t": "Reparar WMI",
+   "d": "Conserta o serviço que informa o hardware pros programas. Use se o Foguete (ou outro app) não conseguir ler processador, placa de vídeo ou RAM.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "Microsoft",
+   "safe": 1,
+   "kind": "action",
+   "apply": "$v = winmgmt /verifyrepository | Out-String; if($v -match 'inconsistent|inconsistente'){ winmgmt /salvagerepository | Out-Null; 'Repositório do WMI reparado — reinicie o PC' } else { Restart-Service winmgmt -Force -EA 0; 'WMI está consistente; serviço reiniciado' }",
+   "help": {
+    "o": "Verifica e repara o WMI (Instrumentação de Gerenciamento do Windows).",
+    "c": "Roda winmgmt /verifyrepository. Se o banco estiver inconsistente, tenta salvar com /salvagerepository (recupera sem apagar). Se estiver ok, só reinicia o serviço.",
+    "r": "Seguro. Alguns programas podem precisar ser reabertos.",
+    "u": "Não precisa desfazer."
+   }
   }
  ]
 }

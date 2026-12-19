@@ -544,7 +544,7 @@ $('rescan2').onclick=()=>{$('drawer').classList.remove('on');boot(true)};
 
 /* ============ atualização ============ */
 const cmpV=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<3;i++)if((a[i]||0)!==(b[i]||0))return(a[i]||0)-(b[i]||0);return 0};
-let VER='0.3.1';
+let VER='0.3.2';
 async function checkUpdate(manual){
   $('vChk').textContent=new Date().toLocaleString('pt-BR');
   let r;try{r=REAL?await inv('check_update'):{current:VER,latest:[]}}catch{if(manual)toast('Sem conexão com o servidor de atualização');return}
@@ -561,9 +561,9 @@ $('btnUpd').onclick=()=>checkUpdate(true);$('updBadge').onclick=()=>go('config')
 async function boot(again){
   $('boot').hidden=false;$('bootEnd').innerHTML='';$('bootBar').style.width='0%';
   const steps=[
-    ['Processador e placa-mãe',async()=>{try{INFO=REAL?await inv('get_info',{fresh:true}):DEMO_INFO}catch(e){INFO={};throw e}const er=Object.entries(INFO.errors||{});if(er.length)log('Leitura parcial: '+er.map(([k,v])=>k+': '+v).join(' | '));if(!INFO.cpu)throw 'não lido'+(INFO.errors?.cpu?': '+INFO.errors.cpu:'');return `${short(INFO.cpu)} · ${INFO.mb||'placa-mãe —'}`}],
+    ['Processador e placa-mãe',async()=>{try{INFO=REAL?await inv('get_info',{fresh:true}):DEMO_INFO}catch(e){INFO={};throw e}const er=Object.entries(INFO.errors||{});if(er.length)log('Leitura parcial: '+er.map(([k,v])=>k+': '+v).join(' | '));if(INFO.wmiOk===false)log('WMI do Windows não responde — use Otimização → Ferramentas → Reparar WMI');if(!INFO.cpu)throw 'não lido';return `${short(INFO.cpu)} · ${INFO.mb||'placa-mãe —'}`}],
     ['Placa de vídeo e driver',async()=>{if(!INFO.gpu)throw 'não lido';return `${short(INFO.gpu)} · ${INFO.drv||'—'}`}],
-    ['Memória',async()=>{if(!INFO.ramGb)throw 'não lido';return `${INFO.ramGb} GB · ${INFO.ramSpd} MT/s`}],
+    ['Memória',async()=>{if(!INFO.ramGb)throw 'não lido';return `${INFO.ramGb} GB${INFO.ramSpd?` · ${INFO.ramSpd} MT/s`:''}`}],
     ['Discos',async()=>{if(!(INFO.disks||[]).length)throw 'não lido';return INFO.disks.map(d=>`${d.type} ${d.gb} GB`).join(' + ')}],
     ['Windows e rede',async()=>{if(!INFO.os)throw 'não lido';return `${INFO.os} · ${INFO.netType==='wifi'?'Wi-Fi':INFO.netType==='ethernet'?'Cabo':'sem rede'}`}],
     ['Sensores e fans',async()=>{const v=$('bs5').querySelector('.val');for(let i=0;i<40&&!L.sensors;i++){await poll(true);v.textContent=L.bridge&&L.bridge!=='ok'?L.bridge:`aguardando sensores… ${Math.round(i/2)} s`;await sleep(500)}if(!L.sensors)throw (L.bridge||'sensores não responderam');return `${(L.fans||[]).length} fans · ${(L.controls||[]).length} controláveis`}],
@@ -578,7 +578,8 @@ async function boot(again){
     catch(err){fails++;const m=String(err);e.querySelector('.val').textContent=m;e.querySelector('.val').title=m;e.querySelector('.ic').innerHTML='<span style="color:var(--y);font-weight:700">!</span>'}
     e.className='bs ok';$('bootBar').style.width=((i+1)/steps.length*100)+'%';
   }
-  $('bootEnd').innerHTML=fails?`<p style="color:var(--y);margin:0 0 12px">${fails} ${fails>1?'leituras falharam':'leitura falhou'}. Passe o mouse no aviso pra ver o motivo.</p><div class="boot-act"><button class="btn" id="bootLog">Copiar detalhes</button><button class="btn" id="bootRetry">Tentar de novo</button><button class="btn pri" id="bootGo">Continuar assim</button></div>`:`<button class="btn pri" id="bootGo">Começar</button>`;
+  if(INFO&&INFO.wmiOk===false)$('bootEnd').innerHTML='';
+  $('bootEnd').innerHTML=(INFO&&INFO.wmiOk===false?`<p class="note" style="margin:0 0 12px;text-align:left">O <b>WMI</b> do seu Windows não está respondendo, então algumas informações vieram por outro caminho. Pra consertar: Otimização → Ferramentas → <b>Reparar WMI</b>.</p>`:'')+(fails?`<p style="color:var(--y);margin:0 0 12px">${fails} ${fails>1?'leituras falharam':'leitura falhou'}. Passe o mouse no aviso pra ver o motivo.</p><div class="boot-act"><button class="btn" id="bootLog">Copiar detalhes</button><button class="btn" id="bootRetry">Tentar de novo</button><button class="btn pri" id="bootGo">Continuar assim</button></div>`:`<button class="btn pri" id="bootGo">Começar</button>`);
   if(fails){$('bootLog').onclick=()=>{const t=[...document.querySelectorAll('.bs')].map(b=>b.textContent.trim()).join('\n')+'\nPonte: '+(L.bridge||'—')+'\nCampos: '+JSON.stringify(INFO?.errors||{});navigator.clipboard?.writeText(t).then(()=>toast('Copiado. Cole no chat pra eu ver.'),()=>toast('Não deu pra copiar'))}}
   const retry=await new Promise(r=>{$('bootGo').onclick=()=>r(false);if(fails)$('bootRetry').onclick=()=>r(true)});
   if(retry)return boot(again);
