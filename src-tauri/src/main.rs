@@ -58,6 +58,7 @@ $gv=if($gpu.Name -match 'NVIDIA|GeForce'){'nvidia'}elseif($gpu.Name -match 'AMD|
  netType=$(if(-not $up){'none'}elseif(& $isWifi $up){'wifi'}else{'ethernet'})
  hasWifi=[bool]($nics | ? { & $isWifi $_ })
  laptop=[bool](Get-CimInstance Win32_Battery)
+ touch=[bool](Get-PnpDevice -PresentOnly -EA 0 | ? { $_.FriendlyName -match 'touch screen|tela sensível ao toque|HID-compliant pen|caneta' })
  sysFree=[math]::Round($sysd.Free/1GB,1); sysUsed=[math]::Round($sysd.Used/1GB,1)
 } | ConvertTo-Json -Compress -Depth 4
 "#;
@@ -436,6 +437,147 @@ fn export_profile(data: String) -> Result<String, String> {
     Ok(p.display().to_string())
 }
 
+/* ---------------- v0.3: por jogo, FPS, agendador, programas, ping ---------------- */
+fn psq(s: &str) -> String { s.replace('\'', "''") }
+fn safe_path(p: &str) -> Result<(), String> {
+    let ok = p.len() > 4 && p.to_ascii_lowercase().ends_with(".exe") && !p.contains(['"', '\n', '\r', '`', '$']) && (p.chars().nth(1) == Some(':'));
+    if ok { Ok(()) } else { Err("caminho de programa inválido".into()) }
+}
+
+#[tauri::command]
+async fn running_apps() -> Result<Value, String> {
+    let out = tauri::async_runtime::spawn_blocking(|| ps(r#"$ErrorActionPreference='SilentlyContinue'
+$r = Get-Process | ? { $_.MainWindowHandle -ne 0 -and $_.Path } | Sort-Object WorkingSet64 -Desc | Select -First 30 | % { @{name=$_.ProcessName; path=$_.Path; title=$_.MainWindowTitle; mb=[math]::Round($_.WorkingSet64/1MB)} }
+ConvertTo-Json @($r) -Compress"#)).await.map_err(|e| e.to_string())??;
+    serde_json::from_str(if out.is_empty() { "[]" } else { &out }).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn game_tweak(path: String, kind: String, on: bool) -> Result<String, String> {
+    safe_path(&path)?;
+    let p = psq(&path);
+    let exe = psq(std::path::Path::new(&path).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default().as_str());
+    let script = match (kind.as_str(), on) {
+        ("prio", true) => format!("$k='HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\{exe}\\PerfOptions'; New-Item $k -Force | Out-Null; New-ItemProperty $k -Name CpuPriorityClass -Value 3 -PropertyType DWord -Force | Out-Null; New-ItemProperty $k -Name IoPriority -Value 3 -PropertyType DWord -Force | Out-Null; 'ok'"),
+        ("prio", false) => format!("Remove-Item 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\{exe}\\PerfOptions' -Recurse -Force -EA 0; 'ok'"),
+        ("fso", true) => format!("$k='HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers'; New-Item $k -Force -EA 0 | Out-Null; New-ItemProperty $k -Name '{p}' -Value '~ DISABLEDXMAXIMIZEDWINDOWEDMODE' -PropertyType String -Force | Out-Null; 'ok'"),
+        ("fso", false) => format!("Remove-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers' -Name '{p}' -EA 0; 'ok'"),
+        ("gpu", true) => format!("$k='HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences'; New-Item $k -Force -EA 0 | Out-Null; New-ItemProperty $k -Name '{p}' -Value 'GpuPreference=2;' -PropertyType String -Force | Out-Null; 'ok'"),
+        ("gpu", false) => format!("Remove-ItemProperty 'HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences' -Name '{p}' -EA 0; 'ok'"),
+        _ => return Err("ajuste desconhecido".into()),
+    };
+    tauri::async_runtime::spawn_blocking(move || ps(&script)).await.map_err(|e| e.to_string())?
+}
+
+/// Limitador de FPS do driver NVIDIA (Frame Rate Limiter V3, perfil global). 0 = desligado.
+#[tauri::command]
+async fn fps_limit(handle: AppHandle, fps: u32) -> Result<String, String> {
+    if fps != 0 && !(20..=500).contains(&fps) {
+        return Err("valor fora do limite (20 a 500)".into());
+    }
+    let npi = handle.path().resource_dir().map_err(|e| e.to_string())?.join("bin").join("npi").join("nvidiaProfileInspector.exe");
+    if !npi.exists() {
+        return Err("NVIDIA Profile Inspector não veio na instalação".into());
+    }
+    let dir = util::data_dir();
+    let nip = dir.join("fps-limit.nip");
+    let xml = format!("<?xml version=\"1.0\" encoding=\"utf-16\"?>\r\n<ArrayOfProfile>\r\n  <Profile>\r\n    <ProfileName>Base Profile</ProfileName>\r\n    <Executeables />\r\n    <Settings>\r\n      <ProfileSetting>\r\n        <SettingNameInfo>Frame Rate Limiter V3</SettingNameInfo>\r\n        <SettingID>277041154</SettingID>\r\n        <SettingValue>{fps}</SettingValue>\r\n        <ValueType>Dword</ValueType>\r\n      </ProfileSetting>\r\n    </Settings>\r\n  </Profile>\r\n</ArrayOfProfile>\r\n");
+    let utf16: Vec<u8> = [0xFFu8, 0xFE].into_iter().chain(xml.encode_utf16().flat_map(|u| u.to_le_bytes())).collect();
+    std::fs::write(&nip, utf16).map_err(|e| e.to_string())?;
+    let (npi, nip) = (psq(&npi.to_string_lossy()), psq(&nip.to_string_lossy()));
+    let bk = psq(&dir.join("npi-backup").to_string_lossy());
+    let script = format!("$d='{bk}'; if(-not (Test-Path $d)){{ New-Item $d -ItemType Directory -Force | Out-Null; Push-Location (Split-Path '{npi}'); Start-Process '{npi}' -ArgumentList '-exportCustomized' -Wait -WindowStyle Hidden; Get-ChildItem (Split-Path '{npi}') -Filter '*.nip' | Move-Item -Destination $d -Force -EA 0; Pop-Location }}; Start-Process '{npi}' -ArgumentList '-silentImport',('\"'+'{nip}'+'\"') -Wait -WindowStyle Hidden; 'ok'");
+    tauri::async_runtime::spawn_blocking(move || ps(&script)).await.map_err(|e| e.to_string())?
+}
+
+/* agendador: só tarefas de manutenção conhecidas do catálogo */
+const SCHED_IDS: &[&str] = &["clean", "trim", "defrag", "shader"];
+
+#[tauri::command]
+async fn schedule_list() -> Result<Value, String> {
+    let out = tauri::async_runtime::spawn_blocking(|| ps(r#"$ErrorActionPreference='SilentlyContinue'
+$r = Get-ScheduledTask -TaskPath '\Foguete\' | % { $t=$_.Triggers[0]; @{id=$_.TaskName; freq=$(if($t.DaysInterval){'daily'}elseif($t.WeeksInterval){'weekly'}else{'?'}); hour=([datetime]$t.StartBoundary).Hour; last=[string](Get-ScheduledTaskInfo $_).LastRunTime} }
+ConvertTo-Json @($r) -Compress"#)).await.map_err(|e| e.to_string())??;
+    serde_json::from_str(if out.is_empty() { "[]" } else { &out }).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn schedule_set(id: String, freq: String, hour: u32) -> Result<String, String> {
+    if !SCHED_IDS.contains(&id.as_str()) || hour > 23 || !["off", "daily", "weekly"].contains(&freq.as_str()) {
+        return Err("agendamento inválido".into());
+    }
+    if freq == "off" {
+        let s = format!("Unregister-ScheduledTask -TaskPath '\\Foguete\\' -TaskName '{id}' -Confirm:$false -EA 0; 'ok'");
+        return tauri::async_runtime::spawn_blocking(move || ps(&s)).await.map_err(|e| e.to_string())?;
+    }
+    let body = tweak(&id).and_then(|t| t["apply"].as_str().map(String::from)).ok_or("tarefa sem script")?;
+    let dir = std::path::PathBuf::from(std::env::var("ProgramData").unwrap_or("C:\\ProgramData".into())).join("Foguete").join("tarefas");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join(format!("{id}.ps1"));
+    let mut content = vec![0xEFu8, 0xBB, 0xBF];
+    content.extend(format!("{}\n{}\n", util::PRELUDE, body).into_bytes());
+    std::fs::write(&file, content).map_err(|e| e.to_string())?;
+    let f = psq(&file.to_string_lossy());
+    let trig = if freq == "daily" { format!("New-ScheduledTaskTrigger -Daily -At '{hour}:00'") } else { format!("New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At '{hour}:00'") };
+    let s = format!("$a=New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{f}\"'; $t={trig}; $p=New-ScheduledTaskPrincipal -UserId $env:USERNAME -RunLevel Highest -LogonType Interactive; $st=New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 3); Register-ScheduledTask -TaskPath '\\Foguete\\' -TaskName '{id}' -Action $a -Trigger $t -Principal $p -Settings $st -Force | Out-Null; 'ok'");
+    tauri::async_runtime::spawn_blocking(move || ps(&s)).await.map_err(|e| e.to_string())?
+}
+
+/* programas instalados */
+const PROGRAMS_PS: &str = r#"$ErrorActionPreference='SilentlyContinue'
+$keys='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
+$r = Get-ItemProperty $keys | ? { $_.DisplayName -and $_.UninstallString -and -not $_.SystemComponent -and -not $_.ParentKeyName } | % {
+  $d=[string]$_.InstallDate; $date=$(if($d -match '^\d{8}$'){$d.Substring(6,2)+'/'+$d.Substring(4,2)+'/'+$d.Substring(0,4)}else{''})
+  @{name=[string]$_.DisplayName; pub=[string]$_.Publisher; ver=[string]$_.DisplayVersion; mb=[math]::Round([double]$_.EstimatedSize/1024); date=$date; key=$_.PSPath -replace '^Microsoft.PowerShell.Core\\Registry::',''} }
+ConvertTo-Json @($r | Sort-Object { $_.name } -Unique) -Compress"#;
+
+#[tauri::command]
+async fn installed_programs() -> Result<Value, String> {
+    let out = tauri::async_runtime::spawn_blocking(|| ps(PROGRAMS_PS)).await.map_err(|e| e.to_string())??;
+    serde_json::from_str(if out.is_empty() { "[]" } else { &out }).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn uninstall_program(key: String) -> Result<String, String> {
+    let k = key.to_ascii_uppercase();
+    let ok = (k.starts_with("HKEY_LOCAL_MACHINE\\SOFTWARE\\") || k.starts_with("HKEY_CURRENT_USER\\SOFTWARE\\") || k.starts_with("HKEY_USERS\\")) && k.contains("\\CURRENTVERSION\\UNINSTALL\\") && !key.contains(['\'', '"', '`', '$', '\n']);
+    if !ok {
+        return Err("programa inválido".into());
+    }
+    // o Foguete lê o comando de desinstalação do próprio registro e abre o desinstalador do fabricante
+    let s = format!("$u=(Get-ItemProperty 'Registry::{key}').UninstallString; if(-not $u){{throw 'sem desinstalador'}}; Start-Process cmd.exe -ArgumentList '/c','start','\"\"',$u -WindowStyle Hidden; 'ok'");
+    tauri::async_runtime::spawn_blocking(move || ps(&s)).await.map_err(|e| e.to_string())?
+}
+
+/* teste de ping (TCP, 10 tentativas por destino) */
+#[tauri::command]
+async fn ping_test(hosts: Vec<String>) -> Vec<Value> {
+    use std::net::{TcpStream, ToSocketAddrs};
+    use std::time::{Duration, Instant};
+    tauri::async_runtime::spawn_blocking(move || {
+        hosts.into_iter().take(12).map(|h| {
+            let target = if h.contains(':') { h.clone() } else { format!("{h}:443") };
+            let addr = target.to_socket_addrs().ok().and_then(|mut a| a.next());
+            let Some(addr) = addr else { return json!({"host": h, "err": "não encontrado"}) };
+            let mut ms: Vec<f64> = vec![];
+            let mut lost = 0;
+            for _ in 0..10 {
+                let t = Instant::now();
+                match TcpStream::connect_timeout(&addr, Duration::from_millis(1500)) {
+                    Ok(_) => ms.push(t.elapsed().as_secs_f64() * 1000.0),
+                    Err(_) => lost += 1,
+                }
+                std::thread::sleep(Duration::from_millis(80));
+            }
+            if ms.is_empty() { return json!({"host": h, "ip": addr.ip().to_string(), "loss": 100}) }
+            let avg = ms.iter().sum::<f64>() / ms.len() as f64;
+            let jit = ms.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>() / (ms.len().max(2) - 1) as f64;
+            let (mn, mx) = ms.iter().fold((f64::MAX, 0f64), |(a, b), &x| (a.min(x), b.max(x)));
+            json!({"host": h, "ip": addr.ip().to_string(), "avg": avg.round(), "min": mn.round(), "max": mx.round(), "jitter": (jit * 10.0).round() / 10.0, "loss": lost * 10})
+        }).collect()
+    }).await.unwrap_or_default()
+}
+
 #[tauri::command]
 fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
@@ -467,7 +609,34 @@ fn show_main(h: &AppHandle) {
     }
 }
 
+/// `foguete.exe --selftest arquivo.json`: roda as leituras do sistema e grava o resultado (usado no build).
+fn selftest(path: &str) {
+    let mut r = serde_json::Map::new();
+    let checks = [("ram", "run_check ram"), ("rebar", "run_check rebar")];
+    for (k, script) in [("info", INFO_PS), ("startup", STARTUP_PS), ("programs", PROGRAMS_PS)] {
+        r.insert(k.into(), match ps(script) { Ok(o) => serde_json::from_str::<Value>(&o).map(|v| json!({"ok": true, "len": v.to_string().len(), "sample": v.to_string().chars().take(400).collect::<String>()})).unwrap_or_else(|e| json!({"ok": false, "json_err": e.to_string(), "raw": o.chars().take(400).collect::<String>()})), Err(e) => json!({"ok": false, "err": e}) });
+    }
+    let _ = checks;
+    for t in serde_json::from_str::<Value>(TWEAKS).unwrap()["items"].as_array().unwrap() {
+        // valida só a sintaxe dos scripts (sem executar)
+        for f in ["apply", "revert"] {
+            if let Some(sc) = t[f].as_str().filter(|x| !x.is_empty()) {
+                let chk = format!("$e=$null; [void][System.Management.Automation.Language.Parser]::ParseInput(@'\n{}\n'@, [ref]$null, [ref]$e); if($e){{ throw ($e | % Message) -join '; ' }}; 'ok'", sc.replace("'@", "' @"));
+                if let Err(e) = ps(&chk) {
+                    r.insert(format!("sintaxe:{}:{}", t["id"].as_str().unwrap_or(""), f), json!(e));
+                }
+            }
+        }
+    }
+    let _ = std::fs::write(path, serde_json::to_string_pretty(&Value::Object(r)).unwrap());
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--selftest") {
+        selftest(args.get(i + 1).map(String::as_str).unwrap_or("selftest.json"));
+        return;
+    }
     tauri::Builder::default()
         .setup(|app| {
             let st = State::load();
@@ -557,7 +726,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_info, live, set_active, tweaks_state, apply_tweak, run_check, processes, kill_process, startup_list, set_startup,
             get_curves, set_curves, set_sensors, set_overlay, overlay_edit, load_tests, save_game, delete_game, open_tests_folder,
-            check_update, install_update, version, set_autostart, autostart_on, baseline, alert_popup, set_tray_close, export_profile
+            check_update, install_update, version, set_autostart, autostart_on, baseline, alert_popup, set_tray_close, export_profile, running_apps, game_tweak, fps_limit, schedule_list, schedule_set, installed_programs, uninstall_program, ping_test
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Foguete");

@@ -47,6 +47,8 @@
             <p class="note">O Modo Jogo só desfaz o que <b>ele mesmo</b> ligou. O que você já tinha ativado na aba Otimização continua.</p>
           </div>
         </div>
+        <h2 class="h2">Limitador e ajustes por jogo</h2>
+        <div class="grid2"><div class="panel" id="fpsPanel"></div><div class="panel" id="perGame"></div></div>
       </section>
 
       <!-- OTIMIZAÇÃO -->
@@ -59,6 +61,7 @@
         </div>
         <div class="subtabs" id="otabs"></div>
         <div id="owarn"></div>
+        <div id="otabExtra"></div>
         <div id="ogroups"></div>
         <div class="applybar" id="applybar">
           <div><b id="abCount">0 mudanças</b><span class="mut" id="abGain"></span></div>
@@ -96,7 +99,7 @@
 
       <!-- PROCESSOS -->
       <section class="page" id="p-proc">
-        <div class="subtabs" id="ptabs"><button class="on" data-t="procs">Processos</button><button data-t="startup">Inicialização</button></div>
+        <div class="subtabs" id="ptabs"><button class="on" data-t="procs">Processos</button><button data-t="startup">Inicialização</button><button data-t="apps">Programas instalados</button></div>
         <div id="pv-procs">
           <div class="tm" id="tmWrap">
             <div class="tm-head" id="tmHead"></div>
@@ -107,6 +110,11 @@
         <div id="pv-startup" hidden>
           <div class="tm"><div class="tm-head st"><span>Nome</span><span>Comando</span><span>Impacto</span><span>Status</span><span></span></div><div class="tm-body" id="suBody"></div></div>
           <p class="note">Desligar aqui é igual ao Gerenciador de Tarefas: o programa continua instalado, só não abre sozinho.</p>
+        </div>
+        <div id="pv-apps" hidden>
+          <div class="toolbar"><div class="search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="apSearch" placeholder="Buscar programa"></div><span class="grow"></span><span class="mut" id="apSum"></span></div>
+          <div class="tm"><div class="tm-head ap"><span data-s="name">Nome</span><span>Editor</span><span data-s="mb">Tamanho</span><span data-s="date">Instalado em</span><span></span></div><div class="tm-body" id="apBody"></div></div>
+          <p class="note">Desinstalar abre o desinstalador do próprio programa. O Foguete não apaga nada por conta própria.</p>
         </div>
       </section>
 
@@ -169,7 +177,7 @@
 </div>
 
 <!-- painel completo -->
-<div class="drawer" id="drawer"><div class="dr-box"><div class="dr-h"><h2>Painel completo</h2><span class="grow"></span><button class="btn" id="closeFull">Fechar</button></div><div class="dr-grid" id="full"></div></div></div>
+<div class="drawer" id="drawer"><div class="dr-box"><div class="dr-h"><h2>Painel completo</h2><span class="grow"></span><button class="btn" id="rescan2">Ler o PC de novo</button><button class="btn" id="closeFull" style="margin-left:8px">Fechar</button></div><div class="dr-grid" id="full"></div></div></div>
 
 <!-- modal -->
 <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>

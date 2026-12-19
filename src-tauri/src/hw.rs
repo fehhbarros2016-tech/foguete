@@ -41,6 +41,7 @@ pub struct Live {
     pub ping: Option<u32>,
     pub standby_mb: Option<u64>,
     pub sensors: bool,
+    pub bridge: String,
     pub age_ms: u64,
 }
 
@@ -84,6 +85,8 @@ pub fn start(res: PathBuf, sensors_off: bool, curves: HashMap<String, Curve>) ->
     let hw: Hw = Arc::new(Mutex::new(Shared { curves, main_active: true, ..Default::default() }));
     if !sensors_off {
         spawn_bridge(&hw, res.join("bin").join("hw").join("FogueteHw.exe"));
+    } else {
+        hw.lock().unwrap().live.bridge = "sensores desligados nas Configurações".into();
     }
     // sysinfo + ping + fans + standby + pausa
     let h = hw.clone();
@@ -95,11 +98,29 @@ pub fn start(res: PathBuf, sensors_off: bool, curves: HashMap<String, Curve>) ->
 
 fn spawn_bridge(hw: &Hw, exe: PathBuf) {
     if !exe.exists() {
+        hw.lock().unwrap().live.bridge = format!("ponte de sensores não encontrada em {}", exe.display());
         return;
     }
-    let child = hidden(Command::new(&exe).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())).spawn();
-    let Ok(mut child) = child else { return };
+    let child = hidden(Command::new(&exe).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())).spawn();
+    let mut child = match child {
+        Ok(c) => c,
+        Err(e) => {
+            hw.lock().unwrap().live.bridge = format!("ponte de sensores não abriu: {e}");
+            return;
+        }
+    };
+    hw.lock().unwrap().live.bridge = "iniciando sensores…".into();
     let out = child.stdout.take().unwrap();
+    if let Some(err) = child.stderr.take() {
+        let h = hw.clone();
+        thread::spawn(move || {
+            for line in BufReader::new(err).lines().map_while(Result::ok) {
+                if !line.trim().is_empty() {
+                    h.lock().unwrap().live.bridge = format!("sensores: {}", line.chars().take(200).collect::<String>());
+                }
+            }
+        });
+    }
     {
         let mut g = hw.lock().unwrap();
         g.stdin = child.stdin.take();
@@ -114,7 +135,15 @@ fn spawn_bridge(hw: &Hw, exe: PathBuf) {
             let mut g = h.lock().unwrap();
             parse_lhm(&v, &mut g.live);
             g.live.sensors = true;
+            if g.live.bridge.starts_with("iniciando") {
+                g.live.bridge = "ok".into();
+            }
             g.stamp = Some(Instant::now());
+        }
+        let mut g = h.lock().unwrap();
+        g.live.sensors = false;
+        if g.live.bridge == "ok" || g.live.bridge.starts_with("iniciando") {
+            g.live.bridge = "a ponte de sensores fechou sozinha".into();
         }
     });
 }

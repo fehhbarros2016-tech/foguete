@@ -31,7 +31,8 @@ fn b64(data: &[u8]) -> String {
 
 /// Roda um script PowerShell (com as funções de backup) e devolve a saída.
 pub fn ps(script: &str) -> Result<String, String> {
-    let full = format!("{PRELUDE}\n{script}");
+    // try/catch garante código de saída certo e erro em texto puro (sem CLIXML)
+    let full = format!("{PRELUDE}\ntry {{\n{script}\n}} catch {{ [Console]::Error.WriteLine('ERRO: ' + $_.Exception.Message); exit 1 }}\nexit 0");
     let utf16: Vec<u8> = full.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
     let out = hidden(
         Command::new("powershell.exe")
@@ -46,8 +47,10 @@ pub fn ps(script: &str) -> Result<String, String> {
     if out.status.success() {
         Ok(so)
     } else {
-        let msg = se.lines().find(|l| !l.trim().is_empty() && !l.starts_with('#')).unwrap_or("erro desconhecido");
-        Err(msg.to_string())
+        let msg = se.lines().find(|l| l.starts_with("ERRO: ")).map(|l| l.trim_start_matches("ERRO: ").to_string())
+            .or_else(|| se.lines().find(|l| !l.trim().is_empty() && !l.starts_with('#') && !l.starts_with('<')).map(String::from))
+            .unwrap_or_else(|| format!("PowerShell saiu com código {}", out.status.code().unwrap_or(-1)));
+        Err(msg)
     }
 }
 

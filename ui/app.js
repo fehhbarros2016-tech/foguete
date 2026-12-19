@@ -55,8 +55,8 @@ function computeCaps(I){const c=new Set();
   if((I.build||0)>=22000)c.add('win11'); if((I.build||0)>=19041)c.add('build19041');
   (I.disks||[]).forEach(d=>{if(/ssd/i.test(d.type))c.add('ssd');if(/hdd/i.test(d.type))c.add('hdd')});
   if(I.netType==='wifi')c.add('wifi'); if(I.netType==='ethernet')c.add('ethernet'); if(I.hasWifi)c.add('wifi');
-  if((I.ramGb||0)>=16)c.add('ram16'); return c}
-const WHY={nvidia:'Precisa de placa de vídeo NVIDIA',amd:'Precisa de placa de vídeo AMD Radeon',win11:'Só existe no Windows 11',build19041:'Precisa do Windows 10 versão 2004 ou mais nova',ssd:'Nenhum SSD encontrado neste PC',hdd:'Nenhum HD mecânico (HDD) neste PC',ethernet:'Sem rede por cabo ativa',wifi:'Este PC não está usando Wi-Fi',ram16:'Precisa de 16 GB de RAM ou mais'};
+  if((I.ramGb||0)>=16)c.add('ram16'); if(!I.touch)c.add('notouch'); return c}
+const WHY={nvidia:'Precisa de placa de vídeo NVIDIA',amd:'Precisa de placa de vídeo AMD Radeon',win11:'Só existe no Windows 11',build19041:'Precisa do Windows 10 versão 2004 ou mais nova',ssd:'Nenhum SSD encontrado neste PC',hdd:'Nenhum HD mecânico (HDD) neste PC',ethernet:'Sem rede por cabo ativa',wifi:'Este PC não está usando Wi-Fi',ram16:'Precisa de 16 GB de RAM ou mais',notouch:'Este PC tem tela touch ou caneta'};
 const why=it=>(it.req||[]).filter(r=>!CAPS.has(r)).map(r=>WHY[r]||r)[0];
 const short=s=>String(s||'').replace(/\(R\)|\(TM\)|CPU|Processor|NVIDIA GeForce |AMD Radeon |12th Gen |13th Gen |14th Gen |Intel |Core /g,'').replace(/\s+/g,' ').trim();
 
@@ -119,7 +119,7 @@ function renderFull(live){
   s('f-gclk',L.gpu_clk?Math.round(L.gpu_clk)+' MHz':'—');s('f-gt',tt(L.gpu_t));s('f-gw',L.gpu_w?Math.round(L.gpu_w)+' W':'—');
   s('f-ram',num(L.ram_used,1)+' GB');s('f-sb',L.standby_mb!=null?(L.standby_mb/1024).toFixed(1)+' GB':'—');s('f-ping',L.ping!=null?L.ping+' ms':'—');
   s('f-dt',(L.disks||[]).map(d=>kv('Temp '+esc(d.name),tt(d.v))).join(''));
-  s('f-fans',(L.fans||[]).length?L.fans.map(f=>kv(esc(f.name),Math.round(f.v)+' RPM')).join(''):kv('Fans',L.sensors?'nenhuma lida':'sensores desligados'));
+  s('f-fans',(L.fans||[]).length?L.fans.map(f=>kv(esc(f.name),Math.round(f.v)+' RPM')).join(''):kv('Fans',L.sensors?'nenhuma lida':esc(L.bridge||'sensores desligados')));
   spark('sp-cpu',H.cpu.slice(-60),'#3ddc84');spark('sp-gpu',H.gpu.slice(-60),'#4fb3ff');
 }
 function spark(id,arr,col){const c=$(id);if(!c||!c.offsetWidth)return;const d=devicePixelRatio,w=c.width=c.offsetWidth*d,h=c.height=40*d,x=c.getContext('2d');
@@ -158,6 +158,7 @@ function renderOpts(){
   let list=query?TW.items.filter(o=>(o.t+' '+o.d+' '+(o.grp||'')).toLowerCase().includes(query)):TW.items.filter(o=>o.tab===curTab);
   if(filt==='on')list=list.filter(o=>applied.has(o.id)); if(filt==='ok')list=list.filter(o=>!why(o));
   $('owarn').innerHTML=query?`<div class="infobox">Resultados da busca em todas as abas.</div>`:curTab==='agressivo'?`<div class="warnbox"><b>Zona vermelha.</b> Mais ganho, menos segurança ou estabilidade. Leia o <b>?</b> de cada um antes. Um ponto de restauração é criado antes de aplicar.</div>`:curTab==='ferramentas'?`<div class="infobox">Ferramentas de reparo e manutenção. Rodam uma vez quando você aplica.</div>`:'';
+  renderExtra();
   const groups=[...new Set(list.map(o=>query?TW.tabs[o.tab]:o.grp))];
   $('ogroups').innerHTML=list.length?groups.map(g=>{const its=list.filter(o=>(query?TW.tabs[o.tab]:o.grp)===g);const can=its.filter(o=>!why(o)&&o.kind==='toggle'&&o.safe);
     return `<div class="grp"><div class="grp-h"><b>${esc(g)}</b><span class="line"></span>${can.length>1&&!query?`<button data-gall="${esc(g)}">selecionar o grupo</button>`:''}</div><div class="cards">${its.map(cardHTML).join('')}</div></div>`}).join('')
@@ -431,7 +432,7 @@ const TAGN={ok:'Pode desligar',lo:'Dá pra reduzir',no:'Essencial'};
 let PROCS=[], pSort=LS.get('psort','mb'), pSel=null, closedGrp=new Set(), procTimer=null;
 const icoColor=s=>`hsl(${[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%360} 55% 60%)`;
 const kbOf=n=>KB.find(k=>k[0].test(n))||[0,'bg',n.replace(/\.exe$/i,''),'','Sem dica ainda. Se não reconhecer, pesquise o nome antes de fechar.'];
-$('ptabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;[...$('ptabs').children].forEach(x=>x.classList.toggle('on',x===b));$('pv-procs').hidden=b.dataset.t!=='procs';$('pv-startup').hidden=b.dataset.t!=='startup';if(b.dataset.t==='startup')loadStartup()};
+$('ptabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;[...$('ptabs').children].forEach(x=>x.classList.toggle('on',x===b));$('pv-procs').hidden=b.dataset.t!=='procs';$('pv-startup').hidden=b.dataset.t!=='startup';$('pv-apps').hidden=b.dataset.t!=='apps';if(b.dataset.t==='startup')loadStartup();if(b.dataset.t==='apps')loadApps()};
 async function loadProcs(){
   if(!PROCS.length)$('tmBody').innerHTML='<div class="sk" style="height:300px;margin:10px"></div>';
   try{PROCS=REAL?await inv('processes'):[['chrome.exe',2310,4.2,18],['Cyberpunk2077.exe',6120,38.5,1],['Discord.exe',640,0.6,6],['steamwebhelper.exe',512,0.4,9],['MsMpEng.exe',290,0.8,1],['dwm.exe',210,1.6,1],['explorer.exe',180,0.2,1],['svchost.exe',890,0.9,74],['msedgewebview2.exe',420,0.1,7],['OneDrive.exe',110,0,1],['SearchIndexer.exe',95,0.3,1],['nvcontainer.exe',140,0.1,3],['Foguete.exe',85,0.4,1],['Spotify.exe',330,0.5,5]].map(([name,mb,cpu,n])=>({name,mb:mb+Math.round(Math.random()*20),cpu:+(cpu+Math.random()*.4).toFixed(1),n}))}catch(e){return toast('Erro: '+e)}
@@ -539,10 +540,11 @@ $('fileIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
   const ok=p.applied.filter(id=>byId(id)&&!why(byId(id))),skip=p.applied.length-ok.length;ok.forEach(id=>{if(!applied.has(id))want.set(id,true)});
   if(p.alerts){AL={...AL,...p.alerts};saveAL();initAlerts()}go('otim');renderOpts();toast(`${ok.length} selecionados pra aplicar${skip?` · ${skip} não servem neste PC`:''}`)}catch(err){toast('Não deu pra importar: '+err)}e.target.value=''};
 $('rescan').onclick=()=>boot(true);
+$('rescan2').onclick=()=>{$('drawer').classList.remove('on');boot(true)};
 
 /* ============ atualização ============ */
 const cmpV=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<3;i++)if((a[i]||0)!==(b[i]||0))return(a[i]||0)-(b[i]||0);return 0};
-let VER='0.2.0';
+let VER='0.3.0';
 async function checkUpdate(manual){
   $('vChk').textContent=new Date().toLocaleString('pt-BR');
   let r;try{r=REAL?await inv('check_update'):{current:VER,latest:[]}}catch{if(manual)toast('Sem conexão com o servidor de atualização');return}
@@ -559,26 +561,113 @@ $('btnUpd').onclick=()=>checkUpdate(true);$('updBadge').onclick=()=>go('config')
 async function boot(again){
   $('boot').hidden=false;$('bootEnd').innerHTML='';$('bootBar').style.width='0%';
   const steps=[
-    ['Processador e placa-mãe',async()=>{INFO=REAL?await inv('get_info',{fresh:true}):DEMO_INFO;return `${short(INFO.cpu)} · ${INFO.mb}`}],
-    ['Placa de vídeo e driver',async()=>`${short(INFO.gpu)} · ${INFO.drv||'—'}`],
-    ['Memória',async()=>`${INFO.ramGb} GB · ${INFO.ramSpd} MT/s`],
-    ['Discos',async()=>(INFO.disks||[]).map(d=>`${d.type} ${d.gb} GB`).join(' + ')],
-    ['Windows e rede',async()=>`${INFO.os} · ${INFO.netType==='wifi'?'Wi-Fi':INFO.netType==='ethernet'?'Cabo':'—'}`],
-    ['Sensores e fans',async()=>{for(let i=0;i<8&&!(L.controls||[]).length;i++){await poll(true);await sleep(400)}return L.sensors?`${(L.fans||[]).length} fans · ${(L.controls||[]).length} controláveis`:'sensores indisponíveis'}],
+    ['Processador e placa-mãe',async()=>{try{INFO=REAL?await inv('get_info',{fresh:true}):DEMO_INFO}catch(e){INFO={};throw e}return `${short(INFO.cpu)} · ${INFO.mb}`}],
+    ['Placa de vídeo e driver',async()=>{if(!INFO.gpu)throw 'não lido';return `${short(INFO.gpu)} · ${INFO.drv||'—'}`}],
+    ['Memória',async()=>{if(!INFO.ramGb)throw 'não lido';return `${INFO.ramGb} GB · ${INFO.ramSpd} MT/s`}],
+    ['Discos',async()=>{if(!(INFO.disks||[]).length)throw 'não lido';return INFO.disks.map(d=>`${d.type} ${d.gb} GB`).join(' + ')}],
+    ['Windows e rede',async()=>{if(!INFO.os)throw 'não lido';return `${INFO.os} · ${INFO.netType==='wifi'?'Wi-Fi':INFO.netType==='ethernet'?'Cabo':'sem rede'}`}],
+    ['Sensores e fans',async()=>{const v=$('bs5').querySelector('.val');for(let i=0;i<40&&!L.sensors;i++){await poll(true);v.textContent=L.bridge&&L.bridge!=='ok'?L.bridge:`aguardando sensores… ${Math.round(i/2)} s`;await sleep(500)}if(!L.sensors)throw (L.bridge||'sensores não responderam');return `${(L.fans||[]).length} fans · ${(L.controls||[]).length} controláveis`}],
     ['Guardando como seu Windows está hoje',async()=>{if(REAL)await inv('baseline');LS.set('baseline',Date.now());return 'ponto de restauração + valores atuais'}],
     ['Checando o que funciona neste PC',async()=>{CAPS=computeCaps(INFO);const na=TW.items.filter(o=>why(o)).length;return `${TW.items.length-na} de ${TW.items.length} disponíveis`}],
   ];
+  let fails=0;
   $('bootSteps').innerHTML=steps.map(([n],i)=>`<div class="bs" id="bs${i}"><span class="ic"></span>${n}<span class="val"></span></div>`).join('');
   for(let i=0;i<steps.length;i++){
     const e=$('bs'+i);e.className='bs run';e.querySelector('.ic').innerHTML='<span class="ring"></span>';
-    try{const[v]=await Promise.all([steps[i][1](),sleep(600+Math.random()*500)]);e.querySelector('.val').textContent=v;e.querySelector('.ic').innerHTML=svg('<path d="M5 12l5 5L20 7"/>',14).replace('currentColor','#3ddc84')}
-    catch(err){e.querySelector('.val').textContent='não deu: '+err;e.querySelector('.ic').innerHTML='<span style="color:var(--y)">!</span>'}
+    try{const[v]=await Promise.all([steps[i][1](),sleep(450+Math.random()*350)]);e.querySelector('.val').textContent=v;e.querySelector('.ic').innerHTML=svg('<path d="M5 12l5 5L20 7"/>',14).replace('currentColor','#3ddc84')}
+    catch(err){fails++;const m=String(err);e.querySelector('.val').textContent=m;e.querySelector('.val').title=m;e.querySelector('.ic').innerHTML='<span style="color:var(--y);font-weight:700">!</span>'}
     e.className='bs ok';$('bootBar').style.width=((i+1)/steps.length*100)+'%';
   }
-  $('bootEnd').innerHTML=`<button class="btn pri" id="bootGo">Começar</button>`;
-  await new Promise(r=>$('bootGo').onclick=r);
+  $('bootEnd').innerHTML=fails?`<p style="color:var(--y);margin:0 0 12px">${fails} ${fails>1?'leituras falharam':'leitura falhou'}. Passe o mouse no aviso pra ver o motivo.</p><div class="boot-act"><button class="btn" id="bootLog">Copiar detalhes</button><button class="btn" id="bootRetry">Tentar de novo</button><button class="btn pri" id="bootGo">Continuar assim</button></div>`:`<button class="btn pri" id="bootGo">Começar</button>`;
+  if(fails){$('bootLog').onclick=()=>{const t=[...document.querySelectorAll('.bs')].map(b=>b.textContent.trim()).join('\n')+'\nPonte: '+(L.bridge||'—');navigator.clipboard?.writeText(t).then(()=>toast('Copiado. Cole no chat pra eu ver.'),()=>toast('Não deu pra copiar'))}}
+  const retry=await new Promise(r=>{$('bootGo').onclick=()=>r(false);if(fails)$('bootRetry').onclick=()=>r(true)});
+  if(retry)return boot(again);
   LS.set('booted',1);$('boot').hidden=true;renderAll();if(again)toast('Leitura atualizada');
 }
+
+
+/* ============ v0.3: limitador de FPS ============ */
+let FPS=LS.get('fps',{on:false,v:141});
+function renderFps(){
+  const nv=CAPS.has('nvidia');
+  $('fpsPanel').innerHTML=`<h3>Limitador de FPS <span class="grow"></span>${nv?`<button class="sw${FPS.on?' on':''}" id="fpsSw"></button>`:''}</h3>
+   ${nv?`<p class="mut">Trava o FPS pelo driver da NVIDIA em todos os jogos. Deixa o frame time mais liso e a placa mais fria. Ideal: um pouco abaixo do seu monitor.</p>
+   <div class="fpsbig"><input type="number" id="fpsV" min="20" max="500" value="${FPS.v}"><input type="range" id="fpsR" min="30" max="360" value="${clamp(FPS.v,30,360)}"></div>
+   <div class="presets">${[[57,'60 Hz'],[72,'75 Hz'],[117,'120 Hz'],[141,'144 Hz'],[162,'165 Hz'],[237,'240 Hz']].map(([v,n])=>`<button class="btn sm" data-fv="${v}">${n} → ${v}</button>`).join('')}</div>
+   <p class="note">Usa o limitador oficial do driver (Frame Rate Limiter V3), o mesmo do Painel NVIDIA. O Foguete guarda um backup do seu perfil antes da primeira mudança.</p>`
+   :`<p class="mut">Disponível só pra placas NVIDIA neste app.</p><p class="note">${CAPS.has('amd')?'Na AMD: AMD Software → Jogos → Gráficos → <b>Radeon Chill</b> (mínimo e máximo iguais) ou <b>Frame Rate Target Control</b>.':'Use o limitador dentro do jogo (geralmente em Vídeo → Limite de FPS).'}</p>`}`;
+  if(!nv)return;
+  const set=v=>{FPS.v=clamp(+v||141,20,500);$('fpsV').value=FPS.v;$('fpsR').value=clamp(FPS.v,30,360);LS.set('fps',FPS)};
+  $('fpsV').onchange=e=>{set(e.target.value);if(FPS.on)applyFps()};$('fpsR').oninput=e=>set(e.target.value);$('fpsR').onchange=()=>{if(FPS.on)applyFps()};
+  $('fpsPanel').querySelectorAll('[data-fv]').forEach(b=>b.onclick=()=>{set(b.dataset.fv);if(FPS.on)applyFps()});
+  $('fpsSw').onclick=async()=>{FPS.on=!FPS.on;LS.set('fps',FPS);await applyFps();renderFps()};
+}
+async function applyFps(){try{if(REAL)await inv('fps_limit',{fps:FPS.on?FPS.v:0});log(FPS.on?`Limite de FPS: ${FPS.v}`:'Limite de FPS desligado');toast(FPS.on?`FPS travado em ${FPS.v}`:'Limite de FPS desligado')}catch(e){FPS.on=false;LS.set('fps',FPS);toast('Erro: '+e);renderFps()}}
+
+/* ============ v0.3: ajustes por jogo ============ */
+let PG=LS.get('pergame',[]);
+const PGK=[['prio','Prioridade alta','O Windows dá prioridade de CPU e disco pro jogo assim que ele abre (via Image File Execution Options). Vale toda vez, sem o Foguete aberto.'],['fso','Sem otimização de tela cheia','Desliga as "otimizações de tela cheia" do Windows só neste jogo. Em alguns jogos diminui o input lag; em outros não muda. Compare no Jogos.'],['gpu','GPU dedicada','Força o jogo a usar a placa de vídeo mais forte (útil em notebook com 2 GPUs).']];
+function renderPerGame(){
+  $('perGame').innerHTML=`<h3>Ajustes por jogo <span class="grow"></span><button class="btn sm" id="pgAdd">+ Adicionar jogo aberto</button></h3>
+   ${PG.length?PG.map((g,i)=>`<div class="pg"><div class="nm"><b>${esc(g.name)}</b><small title="${esc(g.path)}">${esc(g.path)}</small></div>${PGK.map(([k,n,tip])=>`<label title="${esc(tip)}"><button class="sw${g[k]?' on':''}" data-pg="${i}" data-k="${k}"></button>${n}</label>`).join('')}<button class="rm" data-pgdel="${i}" title="Remover e desfazer">×</button></div>`).join('')
+   :`<p class="mut">Abra o jogo, volte aqui e clique em <b>Adicionar jogo aberto</b>. Cada jogo pode ter prioridade alta, sem otimização de tela cheia e GPU dedicada.</p>`}`;
+  $('pgAdd').onclick=addGame;
+  $('perGame').querySelectorAll('[data-pg]').forEach(b=>b.onclick=async()=>{const g=PG[b.dataset.pg],k=b.dataset.k,on=!g[k];try{if(REAL)await inv('game_tweak',{path:g.path,kind:k,on});g[k]=on;LS.set('pergame',PG);log(`${g.name}: ${PGK.find(x=>x[0]===k)[1]} ${on?'ligado':'desligado'}`);renderPerGame()}catch(e){toast('Erro: '+e)}});
+  $('perGame').querySelectorAll('[data-pgdel]').forEach(b=>b.onclick=async()=>{const g=PG[b.dataset.pgdel];for(const[k]of PGK)if(g[k]&&REAL)await inv('game_tweak',{path:g.path,kind:k,on:false}).catch(()=>{});PG.splice(b.dataset.pgdel,1);LS.set('pergame',PG);renderPerGame();toast('Removido e desfeito')});
+}
+async function addGame(){
+  let apps;try{apps=REAL?await inv('running_apps'):[{name:'Cyberpunk2077',path:'D:\\Steam\\steamapps\\common\\Cyberpunk 2077\\bin\\x64\\Cyberpunk2077.exe',title:'Cyberpunk 2077',mb:6100},{name:'chrome',path:'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',title:'Google Chrome',mb:2300},{name:'Discord',path:'C:\\Users\\Felipe\\AppData\\Local\\Discord\\app-1.0\\Discord.exe',title:'Discord',mb:640}]}catch(e){return toast('Erro: '+e)}
+  apps=apps.filter(a=>!PG.some(g=>g.path===a.path));
+  modal(`<h2>Qual é o jogo?</h2><p>Programas com janela aberta agora, do que usa mais memória pro que usa menos.</p><div class="chg">${apps.map((a,i)=>`<div style="cursor:pointer" data-pick="${i}"><b>${esc(a.title||a.name)}</b><span class="mut" style="margin-left:auto">${a.mb} MB</span></div>`).join('')||'<p class="mut">Nenhum programa com janela aberta.</p>'}</div>`,[['Cancelar',null]]);
+  $('mbox').querySelectorAll('[data-pick]').forEach(d=>d.onclick=()=>{const a=apps[d.dataset.pick];PG.push({name:a.title||a.name,path:a.path,prio:false,fso:false,gpu:false});LS.set('pergame',PG);$('modal').classList.remove('on');renderPerGame();toast('Adicionado. Ligue os ajustes que quiser.')});
+}
+
+/* ============ v0.3: agendador (Ferramentas) e teste de ping (Rede) ============ */
+const SCH=[['clean','Limpeza profunda','Temp, cache, lixeira, restos de update'],['trim','TRIM no SSD','Mantém o SSD rápido'],['defrag','Desfragmentar HDD','Só discos mecânicos'],['shader','Limpar shader cache','Útil depois de update de driver']];
+let SCHED=LS.get('sched',{}), schedLoaded=false;
+async function loadSched(){if(schedLoaded||!REAL)return;schedLoaded=true;try{const l=await inv('schedule_list');SCHED={};l.forEach(x=>SCHED[x.id]={freq:x.freq,hour:x.hour,last:x.last});LS.set('sched',SCHED);renderExtra()}catch{}}
+const PING_DEF=[['1.1.1.1','Cloudflare (referência)'],['ec2.sa-east-1.amazonaws.com','AWS São Paulo · Fortnite, Apex, PUBG, Rainbow Six'],['dynamodb.sa-east-1.amazonaws.com','AWS São Paulo (2ª rota)'],['br.api.riotgames.com','Riot Brasil · Valorant, LoL'],['8.8.8.8','Google DNS (referência)']];
+let PINGS=LS.get('pingHosts',PING_DEF.map(x=>x[0])), PINGR=null, pinging=false;
+function renderExtra(){
+  const box=$('otabExtra');
+  if(query||!['ferramentas','rede'].includes(curTab)){box.innerHTML='';return}
+  if(curTab==='ferramentas'){ loadSched();
+    box.innerHTML=`<div class="panel extra"><h3>Agendador de manutenção</h3><p class="mut" style="margin-bottom:6px">Roda sozinho no horário escolhido, mesmo com o Foguete fechado (pelo Agendador de Tarefas do Windows).</p>
+    ${SCH.map(([id,n,d])=>{const o=byId(id),na=o&&why(o),s=SCHED[id]||{freq:'off',hour:3};return `<div class="sched"${na?' style="opacity:.45"':''}><div><b>${n}</b><small>${na?esc(na):d}${s.last&&!/^1\/1\/1999|0001/.test(s.last)?` · última vez: ${esc(s.last)}`:''}</small></div>
+      <select data-sf="${id}" ${na?'disabled':''}><option value="off"${s.freq==='off'?' selected':''}>Desligado</option><option value="daily"${s.freq==='daily'?' selected':''}>Todo dia</option><option value="weekly"${s.freq==='weekly'?' selected':''}>Todo domingo</option></select>
+      <select data-sh="${id}" ${na||s.freq==='off'?'disabled':''}>${Array.from({length:24},(_,h)=>`<option value="${h}"${h===s.hour?' selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('')}</select></div>`}).join('')}</div>`;
+    const save=async id=>{const f=box.querySelector(`[data-sf="${id}"]`).value,h=+box.querySelector(`[data-sh="${id}"]`).value;try{if(REAL)await inv('schedule_set',{id,freq:f,hour:h});SCHED[id]={freq:f,hour:h};LS.set('sched',SCHED);log(f==='off'?`Agendamento removido: ${id}`:`Agendado ${byId(id)?.t||id}: ${f==='daily'?'todo dia':'todo domingo'} às ${h}h`);toast(f==='off'?'Agendamento removido':'Agendado');renderExtra()}catch(e){toast('Erro: '+e)}};
+    box.querySelectorAll('[data-sf]').forEach(s=>s.onchange=()=>save(s.dataset.sf));box.querySelectorAll('[data-sh]').forEach(s=>s.onchange=()=>save(s.dataset.sh));
+  } else {
+    const name=h=>(PING_DEF.find(x=>x[0]===h)||[0,'Servidor personalizado'])[1];
+    box.innerHTML=`<div class="panel extra"><h3>Teste de ping <span class="grow"></span><button class="btn pri sm" id="pingGo" ${pinging?'disabled':''}>${pinging?'Testando…':'Testar agora'}</button></h3>
+     <p class="mut" style="margin-bottom:4px">Mede o tempo até data centers usados por jogos no Brasil (10 tentativas cada). Jitter é a variação: quanto menor, mais estável.</p>
+     ${PINGS.map(h=>{const r=PINGR?.find(x=>x.host===h);const c=!r?'':r.loss>=30||r.avg>120?'h':r.avg>60||r.jitter>10?'w':'';
+       return `<div class="pingrow"><div><b>${esc(name(h))}</b><small>${esc(h)}${r?.ip?` · ${esc(r.ip)}`:''}</small></div><div class="bar ${c}"><i style="width:${r?.avg?clamp(r.avg/150*100,3,100):0}%"></i></div><div><b>${r?.avg!=null?r.avg+' ms':r?.err?'—':r?'falhou':''}</b></div><div class="mut">${r?.jitter!=null?'±'+r.jitter+' ms':''}</div><div class="${r?.loss?'':'mut'}" style="color:${r?.loss?'var(--r)':''}">${r?r.loss+'% perda':''}</div></div>`}).join('')}
+     <div class="row2" style="margin-top:10px"><input id="pingAdd" placeholder="Adicionar IP ou endereço do servidor (ex: 177.54.144.1:27015)" style="flex:1"><button class="btn sm" id="pingAddB">Adicionar</button><button class="btn sm" id="pingReset">Padrão</button></div></div>`;
+    $('pingGo').onclick=async()=>{pinging=true;renderExtra();try{PINGR=REAL?await inv('ping_test',{hosts:PINGS}):await new Promise(r=>setTimeout(()=>r(PINGS.map(h=>({host:h,ip:'—',avg:Math.round(8+Math.random()*40),jitter:+(Math.random()*4).toFixed(1),loss:Math.random()<.15?10:0}))),1500))}catch(e){toast('Erro: '+e)}pinging=false;renderExtra()};
+    $('pingAddB').onclick=()=>{const v=$('pingAdd').value.trim();if(!/^[a-z0-9.\-:]+$/i.test(v))return toast('Endereço inválido');if(!PINGS.includes(v))PINGS.push(v);LS.set('pingHosts',PINGS);renderExtra()};
+    $('pingReset').onclick=()=>{PINGS=PING_DEF.map(x=>x[0]);LS.set('pingHosts',PINGS);PINGR=null;renderExtra()};
+  }
+}
+
+/* ============ v0.3: programas instalados ============ */
+let APPS=[], apSort='mb', apQ='';
+async function loadApps(){
+  if(!APPS.length)$('apBody').innerHTML='<div class="sk" style="height:240px;margin:10px"></div>';
+  try{APPS=REAL?await inv('installed_programs'):[['Steam','Valve Corporation',1210,'12/03/2025'],['Discord','Discord Inc.',410,'01/06/2026'],['Epic Games Launcher','Epic Games, Inc.',840,'22/09/2025'],['WinRAR 7.01','win.rar GmbH',9,'05/01/2025'],['Google Chrome','Google LLC',610,'18/12/2026'],['Armoury Crate','ASUSTeK',1830,'02/02/2025'],['NVIDIA App','NVIDIA Corporation',520,'10/11/2026'],['Spotify','Spotify AB',380,'14/08/2026']].map(([name,pub,mb,date])=>({name,pub,mb,date,key:'demo'}))}catch(e){return toast('Erro: '+e)}
+  renderApps();
+}
+$('apSearch').oninput=e=>{apQ=e.target.value.toLowerCase();renderApps()};
+document.querySelector('.tm-head.ap').onclick=e=>{const s=e.target.closest('[data-s]');if(s){apSort=s.dataset.s;renderApps()}};
+const dkey=d=>d?d.split('/').reverse().join(''):'';
+function renderApps(){
+  const l=APPS.filter(a=>(a.name+' '+a.pub).toLowerCase().includes(apQ)).sort((a,b)=>apSort==='name'?a.name.localeCompare(b.name):apSort==='date'?dkey(b.date).localeCompare(dkey(a.date)):b.mb-a.mb);
+  $('apSum').textContent=`${APPS.length} programas · ${(APPS.reduce((s,a)=>s+(a.mb||0),0)/1024).toFixed(1)} GB`;
+  $('apBody').innerHTML=l.map(a=>`<div class="tm-row ap"><div><span class="ic" style="background:${icoColor(a.name)}">${esc(a.name[0]?.toUpperCase())}</span><span class="nm">${esc(a.name)}</span></div><div class="pub">${esc(a.pub)}</div><div>${a.mb?(a.mb>=1024?(a.mb/1024).toFixed(1)+' GB':a.mb+' MB'):'—'}</div><div class="mut">${esc(a.date||'—')}</div><div><button class="btn sm" data-un="${esc(a.key)}" data-nm="${esc(a.name)}">Desinstalar</button></div></div>`).join('')||'<p class="mut" style="padding:14px">Nada encontrado.</p>';
+}
+$('apBody').onclick=async e=>{const b=e.target.closest('[data-un]');if(!b)return;if(!(await ask(`Desinstalar ${esc(b.dataset.nm)}?`,'Vai abrir o desinstalador do próprio programa. Siga os passos dele.','Abrir desinstalador','red')))return;
+  try{if(REAL)await inv('uninstall_program',{key:b.dataset.un});else toast('No app abre o desinstalador');log('Desinstalador aberto: '+b.dataset.nm)}catch(err){toast('Erro: '+err)}};
 
 /* ============ janela e pausa ============ */
 document.querySelectorAll('[data-win]').forEach(b=>b.onclick=()=>{try{const w=T.window.getCurrentWindow(),a=b.dataset.win;a==='min'?w.minimize():a==='max'?w.toggleMaximize():w.close()}catch{toast('Botões da janela funcionam no app')}});
@@ -589,7 +678,7 @@ addEventListener('blur',()=>setPaused(true));addEventListener('focus',()=>setPau
 addEventListener('resize',()=>{drawCurve();drawTChart()});
 
 /* ============ início ============ */
-function renderAll(){CAPS=computeCaps(INFO||{});renderSide();renderOpts();renderGM();initAlerts();renderLog();go(page)}
+function renderAll(){CAPS=computeCaps(INFO||{});renderSide();renderOpts();renderGM();renderFps();renderPerGame();initAlerts();renderLog();go(page)}
 (async()=>{
   if(REAL){try{VER=await inv('version')}catch{}inv('autostart_on').then(v=>$('cfAuto').classList.toggle('on',v)).catch(()=>{})}
   $('ver').textContent='v'+VER;$('vInst').textContent=VER;

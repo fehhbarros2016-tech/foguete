@@ -17,6 +17,7 @@
    "ids": [
     "plano",
     "gamemode",
+    "sticky",
     "overlays",
     "notif",
     "timer"
@@ -28,6 +29,7 @@
    "ids": [
     "plano",
     "gamemode",
+    "sticky",
     "overlays",
     "notif",
     "timer",
@@ -37,7 +39,8 @@
     "bgapps",
     "throttle",
     "nagle",
-    "netthr"
+    "netthr",
+    "pcie"
    ]
   },
   "maximo": {
@@ -46,6 +49,7 @@
    "ids": [
     "plano",
     "gamemode",
+    "sticky",
     "overlays",
     "notif",
     "timer",
@@ -58,7 +62,9 @@
     "netthr",
     "boost",
     "sysmain",
-    "fso"
+    "fso",
+    "pcie",
+    "delivery"
    ]
   },
   "extremo": {
@@ -67,6 +73,7 @@
    "ids": [
     "plano",
     "gamemode",
+    "sticky",
     "overlays",
     "notif",
     "timer",
@@ -82,7 +89,9 @@
     "fso",
     "wu",
     "services",
-    "hpet"
+    "hpet",
+    "pcie",
+    "delivery"
    ]
   }
  },
@@ -1427,6 +1436,121 @@
     "c": "Um retrato das configurações do Windows. Se algo der errado, dá pra voltar por Iniciar → \"Criar um ponto de restauração\" → Restauração do Sistema.",
     "r": "Ocupa um pouco de espaço.",
     "u": "Os pontos antigos são apagados sozinhos pelo Windows."
+   }
+  },
+  {
+   "id": "pcie",
+   "tab": "cpu",
+   "grp": "Latência",
+   "req": [],
+   "t": "PCI Express sem economia",
+   "d": "Placa de vídeo e SSD NVMe não entram em economia de energia entre uma carga e outra. Menos micro-travada.",
+   "fps": 0,
+   "low": 2,
+   "k": "m",
+   "src": "PC-Tuning",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetPow pcie SUB_PCIEXPRESS ASPM 0",
+   "revert": "RestoreAll pcie",
+   "help": {
+    "o": "Desliga a economia de energia do barramento PCI Express.",
+    "c": "Coloca o \"Gerenciamento de energia do estado de link\" (ASPM) em Desligado no plano atual. A GPU e o SSD NVMe não precisam acordar o link a cada carga, o que tira uns picos de latência.",
+    "r": "Gasta um pouco mais em repouso (1–3 W). Em notebook na bateria, prefira deixar ligado.",
+    "u": "Volta o valor original do plano."
+   }
+  },
+  {
+   "id": "sticky",
+   "tab": "sistema",
+   "grp": "Jogos",
+   "req": [],
+   "t": "Sem teclas de aderência",
+   "d": "Acaba com o aviso que aparece ao apertar Shift 5 vezes (ou segurar) no meio do jogo.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "Microsoft",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg sticky 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' Flags '506' String; SetReg sticky 'HKCU:\\Control Panel\\Accessibility\\ToggleKeys' Flags '58' String; SetReg sticky 'HKCU:\\Control Panel\\Accessibility\\Keyboard Response' Flags '122' String",
+   "revert": "RestoreAll sticky",
+   "help": {
+    "o": "Desliga os atalhos de acessibilidade que abrem sozinhos.",
+    "c": "Desliga o atalho das Teclas de Aderência (Shift 5x), das Teclas de Alternância (Num Lock segurado) e das Teclas de Filtragem (Shift direito segurado). Os recursos em si continuam disponíveis nas Configurações.",
+    "r": "Se você usa algum desses recursos de acessibilidade, não ligue.",
+    "u": "Volta os atalhos como eram."
+   }
+  },
+  {
+   "id": "delivery",
+   "tab": "rede",
+   "grp": "Geral",
+   "req": [],
+   "t": "Sem Otimização de Entrega",
+   "d": "O Windows para de usar sua internet pra mandar atualização pra outros PCs.",
+   "fps": 0,
+   "low": 0,
+   "ping": "menos uso de banda",
+   "k": "m",
+   "src": "Microsoft Docs",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg delivery 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization' DODownloadMode 0",
+   "revert": "RestoreAll delivery",
+   "help": {
+    "o": "Desliga o compartilhamento de atualizações entre PCs.",
+    "c": "Coloca a Otimização de Entrega em modo \"só HTTP\": o Windows baixa updates direto da Microsoft e para de enviar pedaços deles pra outros computadores pela sua conexão.",
+    "r": "Nenhum. Em rede com vários PCs, os updates podem demorar um pouco mais.",
+    "u": "Remove a política e volta ao padrão."
+   }
+  },
+  {
+   "id": "edgebg",
+   "tab": "sistema",
+   "grp": "Segundo plano",
+   "req": [],
+   "t": "Edge parado em segundo plano",
+   "d": "Desliga o Startup Boost e os apps em segundo plano do Edge, mesmo que você não use ele.",
+   "fps": 0,
+   "low": 1,
+   "ram": "-150 a 400 MB",
+   "k": "e",
+   "src": "Microsoft Edge (políticas)",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg edgebg 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge' StartupBoostEnabled 0; SetReg edgebg 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge' BackgroundModeEnabled 0",
+   "revert": "RestoreAll edgebg",
+   "help": {
+    "o": "Impede o Edge de ficar aberto escondido.",
+    "c": "O Edge vem com o Startup Boost (abre junto com o Windows pra parecer rápido) e o modo de segundo plano (continua rodando depois de fechado). As duas políticas desligam isso.",
+    "r": "O Edge pode demorar 1 s a mais pra abrir na primeira vez.",
+    "u": "Remove as políticas."
+   }
+  },
+  {
+   "id": "touch",
+   "tab": "sistema",
+   "grp": "Segundo plano",
+   "req": [
+    "notouch"
+   ],
+   "t": "Sem toque e caneta",
+   "d": "Em PC sem tela touch: o serviço de teclado virtual e o Windows Ink deixam de ficar rodando.",
+   "fps": 0,
+   "low": 0,
+   "ram": "-30 a 60 MB",
+   "k": "e",
+   "src": "comunidade",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetSvc touch TabletInputService Manual; SetReg touch 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\WindowsInkWorkspace' AllowWindowsInkWorkspace 0",
+   "revert": "RestoreAll touch",
+   "help": {
+    "o": "Desliga recursos de tela touch e caneta.",
+    "c": "Coloca o serviço de Teclado Virtual e Painel de Manuscrito em manual (só liga se algo pedir) e desliga o Windows Ink Workspace.",
+    "r": "Em PC com tela touch ou caneta, não use (por isso fica indisponível nesses PCs).",
+    "u": "Serviço e política voltam como eram."
    }
   }
  ]

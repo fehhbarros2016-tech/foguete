@@ -30,6 +30,8 @@ jobs:
           $pm = Get-ChildItem pm -Filter 'PresentMon-*-x64.exe' | Sort-Object Length | Select-Object -First 1
           Copy-Item $pm.FullName bin/PresentMon.exe
           gh release download -R namazso/PawnIO.Setup -p 'PawnIO_setup.exe' -D bin --clobber
+          gh release download -R Orbmu2k/nvidiaProfileInspector -p 'nvidiaProfileInspector.zip' -D npi --clobber
+          Expand-Archive npi/nvidiaProfileInspector.zip -DestinationPath bin/npi -Force
           Remove-Item bin/.gitkeep -EA 0
           Get-ChildItem bin -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
 
@@ -61,6 +63,14 @@ jobs:
           "Sensores: $($line.Substring(0, [math]::Min(300, $line.Length)))"
           $p.StandardInput.WriteLine('quit'); $p.WaitForExit(5000) | Out-Null
           if (-not $line.StartsWith('{"hw"')) { throw 'ponte de sensores não respondeu' }
+          # leituras do sistema e sintaxe de todos os scripts
+          Start-Process $exe.FullName -ArgumentList '--selftest', "$env:RUNNER_TEMP\selftest.json" -Wait
+          $st = Get-Content "$env:RUNNER_TEMP\selftest.json" -Raw
+          $st
+          $j = $st | ConvertFrom-Json
+          if (-not $j.info.ok) { throw "leitura do hardware falhou: $($j.info.err)$($j.info.json_err)" }
+          $bad = $j.PSObject.Properties | ? { $_.Name -like 'sintaxe:*' }
+          if ($bad) { throw "scripts com erro de sintaxe: $($bad.Name -join ', ')" }
           # app completo
           $app = Start-Process $exe.FullName -PassThru
           Start-Sleep 12
