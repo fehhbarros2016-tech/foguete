@@ -544,7 +544,7 @@ $('rescan2').onclick=()=>{$('drawer').classList.remove('on');boot(true)};
 
 /* ============ atualização ============ */
 const cmpV=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<3;i++)if((a[i]||0)!==(b[i]||0))return(a[i]||0)-(b[i]||0);return 0};
-let VER='0.3.0';
+let VER='0.3.1';
 async function checkUpdate(manual){
   $('vChk').textContent=new Date().toLocaleString('pt-BR');
   let r;try{r=REAL?await inv('check_update'):{current:VER,latest:[]}}catch{if(manual)toast('Sem conexão com o servidor de atualização');return}
@@ -561,7 +561,7 @@ $('btnUpd').onclick=()=>checkUpdate(true);$('updBadge').onclick=()=>go('config')
 async function boot(again){
   $('boot').hidden=false;$('bootEnd').innerHTML='';$('bootBar').style.width='0%';
   const steps=[
-    ['Processador e placa-mãe',async()=>{try{INFO=REAL?await inv('get_info',{fresh:true}):DEMO_INFO}catch(e){INFO={};throw e}return `${short(INFO.cpu)} · ${INFO.mb}`}],
+    ['Processador e placa-mãe',async()=>{try{INFO=REAL?await inv('get_info',{fresh:true}):DEMO_INFO}catch(e){INFO={};throw e}const er=Object.entries(INFO.errors||{});if(er.length)log('Leitura parcial: '+er.map(([k,v])=>k+': '+v).join(' | '));if(!INFO.cpu)throw 'não lido'+(INFO.errors?.cpu?': '+INFO.errors.cpu:'');return `${short(INFO.cpu)} · ${INFO.mb||'placa-mãe —'}`}],
     ['Placa de vídeo e driver',async()=>{if(!INFO.gpu)throw 'não lido';return `${short(INFO.gpu)} · ${INFO.drv||'—'}`}],
     ['Memória',async()=>{if(!INFO.ramGb)throw 'não lido';return `${INFO.ramGb} GB · ${INFO.ramSpd} MT/s`}],
     ['Discos',async()=>{if(!(INFO.disks||[]).length)throw 'não lido';return INFO.disks.map(d=>`${d.type} ${d.gb} GB`).join(' + ')}],
@@ -579,7 +579,7 @@ async function boot(again){
     e.className='bs ok';$('bootBar').style.width=((i+1)/steps.length*100)+'%';
   }
   $('bootEnd').innerHTML=fails?`<p style="color:var(--y);margin:0 0 12px">${fails} ${fails>1?'leituras falharam':'leitura falhou'}. Passe o mouse no aviso pra ver o motivo.</p><div class="boot-act"><button class="btn" id="bootLog">Copiar detalhes</button><button class="btn" id="bootRetry">Tentar de novo</button><button class="btn pri" id="bootGo">Continuar assim</button></div>`:`<button class="btn pri" id="bootGo">Começar</button>`;
-  if(fails){$('bootLog').onclick=()=>{const t=[...document.querySelectorAll('.bs')].map(b=>b.textContent.trim()).join('\n')+'\nPonte: '+(L.bridge||'—');navigator.clipboard?.writeText(t).then(()=>toast('Copiado. Cole no chat pra eu ver.'),()=>toast('Não deu pra copiar'))}}
+  if(fails){$('bootLog').onclick=()=>{const t=[...document.querySelectorAll('.bs')].map(b=>b.textContent.trim()).join('\n')+'\nPonte: '+(L.bridge||'—')+'\nCampos: '+JSON.stringify(INFO?.errors||{});navigator.clipboard?.writeText(t).then(()=>toast('Copiado. Cole no chat pra eu ver.'),()=>toast('Não deu pra copiar'))}}
   const retry=await new Promise(r=>{$('bootGo').onclick=()=>r(false);if(fails)$('bootRetry').onclick=()=>r(true)});
   if(retry)return boot(again);
   LS.set('booted',1);$('boot').hidden=true;renderAll();if(again)toast('Leitura atualizada');

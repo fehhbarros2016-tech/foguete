@@ -29,38 +29,51 @@ fn tweak(id: &str) -> Option<Value> {
 /* ---------------- info estática ---------------- */
 const INFO_PS: &str = r#"
 $ErrorActionPreference='SilentlyContinue'
-$os=Get-CimInstance Win32_OperatingSystem; $cv=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-$cpu=Get-CimInstance Win32_Processor | Select -First 1
-$gpus=@(Get-CimInstance Win32_VideoController | ? { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec|Meta' })
-$gpu=$gpus | Sort-Object @{e={ if($_.Name -match 'NVIDIA|GeForce|RTX|GTX'){0}elseif($_.Name -match 'AMD|Radeon'){1}else{2} }} | Select -First 1
-$mb=Get-CimInstance Win32_BaseBoard; $bios=Get-CimInstance Win32_BIOS
-$ram=Get-CimInstance Win32_PhysicalMemory
-$disks=Get-PhysicalDisk | % { $t=[string]$_.MediaType; if(($t -eq 'Unspecified' -or -not $t) -and [string]$_.BusType -eq 'NVMe'){$t='SSD'}; @{name=$_.FriendlyName; type=$t; bus=[string]$_.BusType; gb=[math]::Round($_.Size/1GB)} }
-$nics=@(Get-NetAdapter -Physical)
-$up=$nics | ? Status -eq 'Up' | Sort-Object ifIndex | Select -First 1
-$isWifi={ param($n) [string]$n.PhysicalMediaType -match '802\.11' -or [string]$n.InterfaceDescription -match 'Wi-?Fi|Wireless|WLAN|802\.11' }
-$sysd=Get-PSDrive ($env:SystemDrive.TrimEnd(':'))
-$drv=$(if(Get-Command nvidia-smi -EA 0){ try { nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>$null } catch { $null } })
-$gv=if($gpu.Name -match 'NVIDIA|GeForce'){'nvidia'}elseif($gpu.Name -match 'AMD|Radeon'){'amd'}elseif($gpu.Name -match 'Intel'){'intel'}else{'outro'}
-@{
- pcName=$env:COMPUTERNAME
- os=("$($os.Caption) $($cv.DisplayVersion)").Replace('Microsoft ','')
- build=[int]$os.BuildNumber
- cpu=$cpu.Name.Trim(); cpuVendor=$(if($cpu.Manufacturer -match 'AMD'){'amd'}else{'intel'})
- cores="$($cpu.NumberOfCores) núcleos / $($cpu.NumberOfLogicalProcessors) threads"; cpuMax=$cpu.MaxClockSpeed
- gpu=$gpu.Name; gpuVendor=$gv; gpus=@($gpus | % Name)
- drv=$(if($drv -and $gv -eq 'nvidia'){"NVIDIA $drv"}else{$gpu.DriverVersion})
- mb="$($mb.Manufacturer) $($mb.Product)".Replace('ASUSTeK COMPUTER INC.','ASUS').Replace('Micro-Star International Co., Ltd.','MSI').Replace('Gigabyte Technology Co., Ltd.','Gigabyte')
- bios=$bios.SMBIOSBIOSVersion
- ramGb=[math]::Round(($ram|Measure Capacity -Sum).Sum/1GB); ramSpd=($ram|Select -First 1).ConfiguredClockSpeed; ramMax=($ram|Select -First 1).Speed; ramSticks=@($ram).Count
- disks=@($disks)
- net=$(if($up){"$($up.InterfaceDescription) · $($up.LinkSpeed)"}else{'sem conexão'})
- netType=$(if(-not $up){'none'}elseif(& $isWifi $up){'wifi'}else{'ethernet'})
- hasWifi=[bool]($nics | ? { & $isWifi $_ })
- laptop=[bool](Get-CimInstance Win32_Battery)
- touch=$(try{[bool](Get-PnpDevice -PresentOnly -EA 0 | ? { $_.FriendlyName -match 'touch screen|tela sensível ao toque|HID-compliant pen|caneta' })}catch{$false})
- sysFree=[math]::Round($sysd.Free/1GB,1); sysUsed=[math]::Round($sysd.Used/1GB,1)
-} | ConvertTo-Json -Compress -Depth 4
+$E=@{}
+# cada campo é lido separado: se um falhar, só ele fica vazio
+function F($n,$sb){ try { $v = & $sb; $v } catch { $E[$n] = $_.Exception.Message; $null } }
+$os   = F 'os'   { Get-CimInstance Win32_OperatingSystem }
+$cv   = F 'cv'   { Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' }
+$cpu  = F 'cpu'  { Get-CimInstance Win32_Processor | Select -First 1 }
+$gpus = F 'gpus' { @(Get-CimInstance Win32_VideoController | ? { "$($_.Name)" -notmatch 'Basic|Remote|Virtual|Parsec|Meta' }) }
+$gpu  = F 'gpu'  { $gpus | Sort-Object @{e={ $n="$($_.Name)"; if($n -match 'NVIDIA|GeForce|RTX|GTX'){0}elseif($n -match 'AMD|Radeon'){1}else{2} }} | Select -First 1 }
+$mb   = F 'mb'   { Get-CimInstance Win32_BaseBoard | Select -First 1 }
+$bios = F 'bios' { Get-CimInstance Win32_BIOS | Select -First 1 }
+$ram  = F 'ram'  { @(Get-CimInstance Win32_PhysicalMemory) }
+$nics = F 'nics' { @(Get-NetAdapter -Physical) }
+$up   = F 'up'   { $nics | ? Status -eq 'Up' | Sort-Object ifIndex | Select -First 1 }
+$isWifi={ param($n) "$($n.PhysicalMediaType)" -match '802\.11' -or "$($n.InterfaceDescription)" -match 'Wi-?Fi|Wireless|WLAN|802\.11' }
+$gn="$($gpu.Name)"
+$gv=if($gn -match 'NVIDIA|GeForce'){'nvidia'}elseif($gn -match 'AMD|Radeon'){'amd'}elseif($gn -match 'Intel'){'intel'}else{'outro'}
+$r=[ordered]@{
+ pcName  = "$env:COMPUTERNAME"
+ os      = F 'os.name' { ("$($os.Caption) $($cv.DisplayVersion)").Replace('Microsoft ','').Trim() }
+ build   = F 'build'   { [int]"$($os.BuildNumber)" }
+ cpu     = F 'cpu.name'{ "$($cpu.Name)".Trim() }
+ cpuVendor = $(if("$($cpu.Manufacturer)" -match 'AMD'){'amd'}else{'intel'})
+ cores   = F 'cores'   { "$($cpu.NumberOfCores) núcleos / $($cpu.NumberOfLogicalProcessors) threads" }
+ cpuMax  = F 'cpuMax'  { [int]$cpu.MaxClockSpeed }
+ gpu     = $gn
+ gpuVendor = $gv
+ gpus    = F 'gpus.list' { @($gpus | % { "$($_.Name)" }) }
+ drv     = F 'drv' { $d=$null; if($gv -eq 'nvidia' -and (Get-Command nvidia-smi -EA 0)){ $d = "$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>$null)".Trim() }; if($d){"NVIDIA $d"}else{"$($gpu.DriverVersion)"} }
+ mb      = F 'mb.name' { ("$($mb.Manufacturer) $($mb.Product)").Replace('ASUSTeK COMPUTER INC.','ASUS').Replace('Micro-Star International Co., Ltd.','MSI').Replace('Gigabyte Technology Co., Ltd.','Gigabyte').Trim() }
+ bios    = "$($bios.SMBIOSBIOSVersion)"
+ ramGb   = F 'ramGb'  { [math]::Round((($ram | Measure-Object Capacity -Sum).Sum)/1GB) }
+ ramSpd  = F 'ramSpd' { [int](($ram | Select -First 1).ConfiguredClockSpeed) }
+ ramMax  = F 'ramMax' { [int](($ram | Select -First 1).Speed) }
+ ramSticks = @($ram).Count
+ disks   = F 'disks' { @(Get-PhysicalDisk | % { $t="$($_.MediaType)"; if(($t -eq 'Unspecified' -or -not $t) -and "$($_.BusType)" -eq 'NVMe'){$t='SSD'}; [ordered]@{name="$($_.FriendlyName)".Trim(); type=$t; bus="$($_.BusType)"; gb=[math]::Round($_.Size/1GB)} }) }
+ net     = $(if($up){"$($up.InterfaceDescription) · $($up.LinkSpeed)"}else{'sem conexão'})
+ netType = $(if(-not $up){'none'}elseif(& $isWifi $up){'wifi'}else{'ethernet'})
+ hasWifi = [bool]($nics | ? { & $isWifi $_ })
+ laptop  = F 'laptop' { [bool](Get-CimInstance Win32_Battery) }
+ touch   = F 'touch'  { [bool](Get-PnpDevice -PresentOnly -EA 0 | ? { "$($_.FriendlyName)" -match 'touch screen|tela sensível ao toque|HID-compliant pen|caneta' }) }
+ sysFree = F 'sysFree' { $d=Get-PSDrive ("$env:SystemDrive".TrimEnd(':')); [math]::Round($d.Free/1GB,1) }
+ sysUsed = F 'sysUsed' { $d=Get-PSDrive ("$env:SystemDrive".TrimEnd(':')); [math]::Round($d.Used/1GB,1) }
+}
+$r.errors = $E
+$r | ConvertTo-Json -Compress -Depth 4
 "#;
 
 #[tauri::command]
