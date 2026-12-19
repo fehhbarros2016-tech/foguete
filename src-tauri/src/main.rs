@@ -40,7 +40,7 @@ $nics=@(Get-NetAdapter -Physical)
 $up=$nics | ? Status -eq 'Up' | Sort-Object ifIndex | Select -First 1
 $isWifi={ param($n) [string]$n.PhysicalMediaType -match '802\.11' -or [string]$n.InterfaceDescription -match 'Wi-?Fi|Wireless|WLAN|802\.11' }
 $sysd=Get-PSDrive ($env:SystemDrive.TrimEnd(':'))
-$drv=(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>$null)
+$drv=$(if(Get-Command nvidia-smi -EA 0){ try { nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>$null } catch { $null } })
 $gv=if($gpu.Name -match 'NVIDIA|GeForce'){'nvidia'}elseif($gpu.Name -match 'AMD|Radeon'){'amd'}elseif($gpu.Name -match 'Intel'){'intel'}else{'outro'}
 @{
  pcName=$env:COMPUTERNAME
@@ -58,7 +58,7 @@ $gv=if($gpu.Name -match 'NVIDIA|GeForce'){'nvidia'}elseif($gpu.Name -match 'AMD|
  netType=$(if(-not $up){'none'}elseif(& $isWifi $up){'wifi'}else{'ethernet'})
  hasWifi=[bool]($nics | ? { & $isWifi $_ })
  laptop=[bool](Get-CimInstance Win32_Battery)
- touch=[bool](Get-PnpDevice -PresentOnly -EA 0 | ? { $_.FriendlyName -match 'touch screen|tela sensível ao toque|HID-compliant pen|caneta' })
+ touch=$(try{[bool](Get-PnpDevice -PresentOnly -EA 0 | ? { $_.FriendlyName -match 'touch screen|tela sensível ao toque|HID-compliant pen|caneta' })}catch{$false})
  sysFree=[math]::Round($sysd.Free/1GB,1); sysUsed=[math]::Round($sysd.Used/1GB,1)
 } | ConvertTo-Json -Compress -Depth 4
 "#;
@@ -143,7 +143,7 @@ async fn apply_tweak(handle: AppHandle, id: String, on: bool) -> Result<String, 
 async fn run_check(kind: String) -> Result<Value, String> {
     let script = match kind.as_str() {
         "ram" => r#"$m=Get-CimInstance Win32_PhysicalMemory; @{cur=($m|Select -First 1).ConfiguredClockSpeed; max=($m|Select -First 1).Speed; sticks=@($m).Count; part=($m|Select -First 1).PartNumber.Trim()} | ConvertTo-Json -Compress"#,
-        "rebar" => r#"$q=nvidia-smi -q -d MEMORY | Out-String; $b=[regex]::Match($q,'BAR1 Memory Usage\s+Total\s+:\s+(\d+)'); $f=[regex]::Match($q,'FB Memory Usage\s+Total\s+:\s+(\d+)'); @{bar=[int]$b.Groups[1].Value; vram=[int]$f.Groups[1].Value} | ConvertTo-Json -Compress"#,
+        "rebar" => r#"if(-not (Get-Command nvidia-smi -EA 0)){ throw 'nvidia-smi não encontrado (driver NVIDIA instalado?)' }; $q=nvidia-smi -q -d MEMORY | Out-String; $b=[regex]::Match($q,'BAR1 Memory Usage\s+Total\s+:\s+(\d+)'); $f=[regex]::Match($q,'FB Memory Usage\s+Total\s+:\s+(\d+)'); @{bar=[int]$b.Groups[1].Value; vram=[int]$f.Groups[1].Value} | ConvertTo-Json -Compress"#,
         "ssd" => r#"$d=Get-PSDrive ($env:SystemDrive.TrimEnd(':')); $top=Get-ChildItem "$env:SystemDrive\" -Directory -Force -EA 0 | % { @{n=$_.Name; gb=[math]::Round(((Get-ChildItem $_.FullName -Recurse -Force -File -EA 0 | Measure Length -Sum).Sum)/1GB,1)} } | Sort {$_.gb} -Desc | Select -First 6; @{free=[math]::Round($d.Free/1GB,1); used=[math]::Round($d.Used/1GB,1); top=@($top)} | ConvertTo-Json -Compress -Depth 3"#,
         _ => return Err("verificação desconhecida".into()),
     };
