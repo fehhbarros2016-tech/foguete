@@ -42,7 +42,6 @@
         <div class="grid2">
           <div class="panel"><h3>O que este nível liga <span class="grow"></span><span class="mut" id="gmCount"></span></h3><div class="chiplist" id="gmList"></div></div>
           <div class="panel"><h3>Opções</h3>
-            <div class="set"><div><b>Ligar sozinho quando abrir um jogo</b><p>Detecta o jogo pelo FPS e liga o nível escolhido. Desliga 2 min depois que você sair.</p></div><button class="sw" id="gmAuto"></button></div>
             <div class="set"><div><b>Abrir overlay junto</b><p>Mostra FPS e temperaturas por cima do jogo</p></div><button class="sw on" id="gmOvl"></button></div>
             <div class="set"><div><b>Fans no modo Gelado durante o jogo</b><p>Usa a curva Gelado e volta à sua ao desligar</p></div><button class="sw" id="gmFans"></button></div>
             <p class="note">O Modo Jogo só desfaz o que <b>ele mesmo</b> ligou. O que você já tinha ativado na aba Otimização continua.</p>
@@ -120,7 +119,7 @@
             <div class="set"><div><b>GPU acima de</b><p id="tipGpu">Ideal abaixo de 80 °C</p></div><div class="numin"><input type="number" id="alGpu" min="50" max="100"><span>°C</span></div></div>
             <div class="set"><div><b>Disco acima de</b><p>SSD reduz a velocidade acima de 70 °C</p></div><div class="numin"><input type="number" id="alSsd" min="40" max="90"><span>°C</span></div></div>
             <div class="set"><div><b>Aviso sonoro</b><p>O próprio Foguete toca o som (não usa as notificações do Windows)</p></div><button class="sw on" id="alSound"></button></div>
-            <div class="set"><div><b>Som</b><p>Volume e tipo do alarme</p></div><div class="row2"><select id="alTone"><option value="siren">Sirene</option><option value="beep">Bipe duplo</option><option value="soft">Suave</option></select><input type="range" id="alVol" min="0" max="100"><button class="btn sm" id="alTest">Testar</button></div></div>
+            <div class="set"><div><b>Som</b><p>Volume e tipo do alarme</p></div><div class="row2"><select id="alTone"><option value="soft">Suave</option><option value="double">Suave duplo</option><option value="chime">Sininho</option></select><input type="range" id="alVol" min="0" max="100"><button class="btn sm" id="alTest">Testar</button></div></div>
             <div class="set"><div><b>Repetir aviso a cada</b><p>Enquanto continuar quente</p></div><select id="alRep"><option value="30">30 s</option><option value="60">1 min</option><option value="180">3 min</option><option value="600">10 min</option></select></div>
             <div class="set"><div><b>Aviso por cima de tudo</b><p>Uma janelinha do Foguete aparece mesmo com jogo aberto</p></div><button class="sw on" id="alTop"></button></div>
           </div>

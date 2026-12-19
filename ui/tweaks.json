@@ -1130,7 +1130,7 @@
    "src": "comunidade",
    "safe": 1,
    "kind": "toggle",
-   "apply": "$p='HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile'; SetReg netthr $p NetworkThrottlingIndex 4294967295; SetReg netthr $p SystemResponsiveness 10",
+   "apply": "$p='HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile'; SetReg netthr $p NetworkThrottlingIndex -1; SetReg netthr $p SystemResponsiveness 10",
    "revert": "RestoreAll netthr",
    "id": "netthr",
    "tab": "rede",

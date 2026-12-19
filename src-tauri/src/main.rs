@@ -31,30 +31,43 @@ const INFO_PS: &str = r#"
 $ErrorActionPreference='SilentlyContinue'
 $os=Get-CimInstance Win32_OperatingSystem; $cv=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 $cpu=Get-CimInstance Win32_Processor | Select -First 1
-$gpu=Get-CimInstance Win32_VideoController | ? Name -match 'NVIDIA|AMD|Radeon|Intel' | Sort AdapterRAM -Desc | Select -First 1
+$gpus=@(Get-CimInstance Win32_VideoController | ? { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec|Meta' })
+$gpu=$gpus | Sort-Object @{e={ if($_.Name -match 'NVIDIA|GeForce|RTX|GTX'){0}elseif($_.Name -match 'AMD|Radeon'){1}else{2} }} | Select -First 1
 $mb=Get-CimInstance Win32_BaseBoard; $bios=Get-CimInstance Win32_BIOS
 $ram=Get-CimInstance Win32_PhysicalMemory
-$disks=Get-PhysicalDisk | % { @{name=$_.FriendlyName; type=[string]$_.MediaType; bus=[string]$_.BusType; gb=[math]::Round($_.Size/1GB)} }
-$net=Get-NetAdapter -Physical | ? Status -eq 'Up' | Select -First 1
+$disks=Get-PhysicalDisk | % { $t=[string]$_.MediaType; if(($t -eq 'Unspecified' -or -not $t) -and [string]$_.BusType -eq 'NVMe'){$t='SSD'}; @{name=$_.FriendlyName; type=$t; bus=[string]$_.BusType; gb=[math]::Round($_.Size/1GB)} }
+$nics=@(Get-NetAdapter -Physical)
+$up=$nics | ? Status -eq 'Up' | Sort-Object ifIndex | Select -First 1
+$isWifi={ param($n) [string]$n.PhysicalMediaType -match '802\.11' -or [string]$n.InterfaceDescription -match 'Wi-?Fi|Wireless|WLAN|802\.11' }
 $sysd=Get-PSDrive ($env:SystemDrive.TrimEnd(':'))
 $drv=(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>$null)
+$gv=if($gpu.Name -match 'NVIDIA|GeForce'){'nvidia'}elseif($gpu.Name -match 'AMD|Radeon'){'amd'}elseif($gpu.Name -match 'Intel'){'intel'}else{'outro'}
 @{
+ pcName=$env:COMPUTERNAME
  os=("$($os.Caption) $($cv.DisplayVersion)").Replace('Microsoft ','')
- build=$os.BuildNumber
- cpu=$cpu.Name.Trim(); cores="$($cpu.NumberOfCores) núcleos / $($cpu.NumberOfLogicalProcessors) threads"; cpuMax=$cpu.MaxClockSpeed
- gpu=$gpu.Name; drv=$(if($drv){"NVIDIA $drv"}else{$gpu.DriverVersion})
- mb="$($mb.Manufacturer) $($mb.Product)".Replace('ASUSTeK COMPUTER INC.','ASUS'); bios=$bios.SMBIOSBIOSVersion
+ build=[int]$os.BuildNumber
+ cpu=$cpu.Name.Trim(); cpuVendor=$(if($cpu.Manufacturer -match 'AMD'){'amd'}else{'intel'})
+ cores="$($cpu.NumberOfCores) núcleos / $($cpu.NumberOfLogicalProcessors) threads"; cpuMax=$cpu.MaxClockSpeed
+ gpu=$gpu.Name; gpuVendor=$gv; gpus=@($gpus | % Name)
+ drv=$(if($drv -and $gv -eq 'nvidia'){"NVIDIA $drv"}else{$gpu.DriverVersion})
+ mb="$($mb.Manufacturer) $($mb.Product)".Replace('ASUSTeK COMPUTER INC.','ASUS').Replace('Micro-Star International Co., Ltd.','MSI').Replace('Gigabyte Technology Co., Ltd.','Gigabyte')
+ bios=$bios.SMBIOSBIOSVersion
  ramGb=[math]::Round(($ram|Measure Capacity -Sum).Sum/1GB); ramSpd=($ram|Select -First 1).ConfiguredClockSpeed; ramMax=($ram|Select -First 1).Speed; ramSticks=@($ram).Count
  disks=@($disks)
- net=$(if($net){"$($net.InterfaceDescription) · $($net.LinkSpeed)"}else{'—'})
+ net=$(if($up){"$($up.InterfaceDescription) · $($up.LinkSpeed)"}else{'sem conexão'})
+ netType=$(if(-not $up){'none'}elseif(& $isWifi $up){'wifi'}else{'ethernet'})
+ hasWifi=[bool]($nics | ? { & $isWifi $_ })
+ laptop=[bool](Get-CimInstance Win32_Battery)
  sysFree=[math]::Round($sysd.Free/1GB,1); sysUsed=[math]::Round($sysd.Used/1GB,1)
 } | ConvertTo-Json -Compress -Depth 4
 "#;
 
 #[tauri::command]
-async fn get_info(app: TState<'_, App>) -> Result<Value, String> {
-    if let Some(v) = app.info.lock().unwrap().clone() {
-        return Ok(v);
+async fn get_info(app: TState<'_, App>, fresh: Option<bool>) -> Result<Value, String> {
+    if !fresh.unwrap_or(false) {
+        if let Some(v) = app.info.lock().unwrap().clone() {
+            return Ok(v);
+        }
     }
     let out = tauri::async_runtime::spawn_blocking(|| ps(INFO_PS)).await.map_err(|e| e.to_string())??;
     let v: Value = serde_json::from_str(&out).map_err(|e| format!("info: {e}"))?;
@@ -361,6 +374,68 @@ fn b64(data: &[u8]) -> String {
     out
 }
 
+/// Primeira leitura: ponto de restauração inicial (sem limite de 24 h) e registro do estado.
+#[tauri::command]
+async fn baseline(app: TState<'_, App>) -> Result<String, String> {
+    let active = app.st.lock().unwrap().active.clone();
+    let out = tauri::async_runtime::spawn_blocking(|| {
+        ps(r#"New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -PropertyType DWord -Force | Out-Null
+Enable-ComputerRestore -Drive "$env:SystemDrive\" -EA 0
+try { Checkpoint-Computer -Description 'Foguete - como era antes' -RestorePointType MODIFY_SETTINGS; 'ok' } catch { 'sem ponto: ' + $_.Exception.Message }"#)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let info = json!({ "date": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0), "restore_point": out, "active_before": active });
+    let _ = std::fs::write(util::data_dir().join("baseline.json"), serde_json::to_string_pretty(&info).unwrap());
+    Ok(out)
+}
+
+fn hash_encode(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~ ".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+/// Janelinha de alerta por cima de tudo (inclusive do jogo em janela/sem borda).
+#[tauri::command]
+fn alert_popup(handle: AppHandle, title: String, text: String) {
+    if let Some(w) = handle.get_webview_window("alert") {
+        let _ = w.close();
+    }
+    let (mut x, y) = (1500.0, 20.0);
+    if let Ok(Some(m)) = handle.primary_monitor() {
+        let sc = m.scale_factor();
+        x = m.size().width as f64 / sc - 370.0;
+    }
+    let url = format!("alert.html#{}", hash_encode(&format!("{title}\n{text}")));
+    let _ = WebviewWindowBuilder::new(&handle, "alert", WebviewUrl::App(url.into()))
+        .title("Foguete alerta")
+        .transparent(true)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .focused(false)
+        .inner_size(360.0, 90.0)
+        .position(x, y)
+        .build();
+}
+
+#[tauri::command]
+fn set_tray_close(app: TState<'_, App>, on: bool) {
+    let mut st = app.st.lock().unwrap();
+    st.tray_off = !on;
+    st.save();
+}
+
+#[tauri::command]
+fn export_profile(data: String) -> Result<String, String> {
+    let d = util::tests_dir().parent().map(|p| p.to_path_buf()).unwrap_or_else(util::data_dir);
+    let p = d.join("configuracao-foguete.json");
+    std::fs::write(&p, data).map_err(|e| e.to_string())?;
+    let _ = util::hidden(std::process::Command::new("explorer.exe").arg(format!("/select,{}", p.display()))).spawn();
+    Ok(p.display().to_string())
+}
+
 #[tauri::command]
 fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
@@ -464,6 +539,11 @@ fn main() {
             }
             match e {
                 WindowEvent::CloseRequested { api, .. } => {
+                    if w.state::<App>().st.lock().unwrap().tray_off {
+                        hw::shutdown(&w.state::<App>().hw);
+                        w.app_handle().exit(0);
+                        return;
+                    }
                     api.prevent_close();
                     let _ = w.hide();
                     w.state::<App>().hw.lock().unwrap().main_active = false;
@@ -477,7 +557,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_info, live, set_active, tweaks_state, apply_tweak, run_check, processes, kill_process, startup_list, set_startup,
             get_curves, set_curves, set_sensors, set_overlay, overlay_edit, load_tests, save_game, delete_game, open_tests_folder,
-            check_update, install_update, version, set_autostart, autostart_on
+            check_update, install_update, version, set_autostart, autostart_on, baseline, alert_popup, set_tray_close, export_profile
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Foguete");

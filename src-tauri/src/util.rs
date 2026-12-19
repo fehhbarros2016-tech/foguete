@@ -85,6 +85,8 @@ pub struct State {
     pub restore_day: String,
     #[serde(default)]
     pub sensors_off: bool,
+    #[serde(default)]
+    pub tray_off: bool,
 }
 
 impl State {

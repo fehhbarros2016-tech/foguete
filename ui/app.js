@@ -216,21 +216,21 @@ async function execOp(x){
 
 /* ============ baralho de aplicação ============ */
 async function runDeck(title,ops){
-  const n=ops.length, per=clamp(5000/n,650,2200);
+  const n=ops.length, per=clamp(2400/n,280,800);
   $('deck').classList.add('on'); $('deckTitle').textContent=title; $('deckFoot').textContent=''; $('deckBar').style.width='0%';
   const stage=$('deckStage');
   stage.innerHTML=ops.map((x,i)=>`<div class="dk" id="dk${i}"><h4>${esc(x.o.t)}</h4><p>${esc(x.o.d)}</p><span class="st2">${x.o.kind==='action'?'EXECUTANDO':x.on?'LIGANDO':'DESLIGANDO'}</span></div>`).join('');
   const place=cur=>ops.forEach((_,i)=>{const e=$('dk'+i),k=i-cur;if(!e||k<0)return;e.style.zIndex=100-k;e.style.opacity=k>2?0:1;e.style.transform=`translateY(${k*24}px) scale(${1-k*.07})`;e.style.filter=k?`blur(${k*2.5}px) brightness(${1-k*.15})`:'none'});
-  place(0); await sleep(350);
+  place(0); await sleep(120);
   let ok=0,fail=0;
   for(let i=0;i<n;i++){
     const x=ops[i],e=$('dk'+i);
     $('deckSub').textContent=`${i+1} de ${n} · ${x.o.t}`; e.classList.add('reading');
     if(i===0&&REAL&&ops.some(o=>o.on)) $('deckFoot').textContent='Criando ponto de restauração…';
     try{ const [out]=await Promise.all([execOp(x),sleep(per)]); ok++; log(`${x.o.kind==='action'?'Executado':x.on?'Ligado':'Desligado'}: ${x.o.t}${out?` — ${out}`:''}`); $('deckFoot').textContent=out||'✓ '+x.o.t; if(x.o.reboot&&x.on){needReboot=true;LS.set('reboot',true)} }
-    catch(err){ fail++; e.classList.add('fail'); log(`Erro em ${x.o.t}: ${err}`); $('deckFoot').textContent='✗ '+String(err).slice(0,120); await sleep(900) }
+    catch(err){ fail++; e.classList.add('fail'); log(`Erro em ${x.o.t}: ${err}`); $('deckFoot').textContent='✗ '+String(err).slice(0,120); await sleep(600) }
     e.classList.remove('reading'); e.classList.add('done'); $('deckBar').style.width=((i+1)/n*100)+'%';
-    await sleep(180); place(i+1);
+    await sleep(90); place(i+1);
   }
   stage.innerHTML=`<div class="okicon">${svg('<path d="M5 12l5 5L20 7"/>',30).replace('currentColor','#3ddc84')}</div>`;
   $('deckTitle').textContent=fail?'Terminado com avisos':'Pronto!';
@@ -265,22 +265,25 @@ function renderGM(){
   $('gmTitle').textContent=GM.on?`Modo Jogo ligado · ${cur.n}`:'Modo Jogo desligado';
   $('gmSub').textContent=GM.on?`${GM.owned.length} ajustes ligados por ele. Desligar devolve só esses ao que eram.`:'Escolha o nível e ligue antes de jogar. Desligar devolve tudo como estava.';
   $('sideGmTx').textContent=GM.on?cur.n:'desligado';
-  ['gmAuto','gmOvl','gmFans'].forEach(id=>$(id).classList.toggle('on',!!GM[{gmAuto:'auto',gmOvl:'ovl',gmFans:'fans'}[id]]));
+  ['gmOvl','gmFans'].forEach(id=>$(id).classList.toggle('on',!!GM[{gmOvl:'ovl',gmFans:'fans'}[id]]));
   $('tb-jogo').hidden=!GM.on; $('tb-jogo').textContent='ON';
 }
 $('levels').onclick=e=>{const b=e.target.closest('.lvl');if(!b||GM.on)return;GM.level=b.dataset.l;saveGM();renderGM()};
-[['gmAuto','auto'],['gmOvl','ovl'],['gmFans','fans']].forEach(([id,k])=>$(id).onclick=()=>{GM[k]=!GM[k];saveGM();renderGM()});
+[['gmOvl','ovl'],['gmFans','fans']].forEach(([id,k])=>$(id).onclick=()=>{GM[k]=!GM[k];saveGM();renderGM()});
 async function toggleGM(){
   const lv=TW.gamemode[GM.level];
   if(!GM.on){
     const ids=lv.ids.filter(id=>{const o=byId(id);return o&&!why(o)&&!applied.has(id)});
     if(GM.level==='extremo'&&!(await ask('Modo Jogo Extremo','Inclui pausar o Windows Update, deixar serviços em manual e desligar o dynamic tick. Tudo volta ao desligar o Modo Jogo.','Ligar')))return;
     const res=await runDeck(`Ligando Modo Jogo · ${lv.n}`,ids.map(id=>({o:byId(id),on:true})));
-    GM.owned=ids.filter(id=>applied.has(id)); GM.on=true; saveGM();
+    GM.owned=ids.filter(id=>applied.has(id)); GM.on=true;
+    if(GM.fans){GM.savedCurves=JSON.parse(JSON.stringify(curves));(L.controls||[]).forEach(c=>{curves[c.id]={pts:PRE.perf.map(p=>[...p]),src:curves[c.id]?.src||(/gpu/i.test(c.id)?'gpu':'cpu'),on:true}});saveCurves()}
+    saveGM();
     if(GM.ovl&&!ovlOn)toggleOverlay(true);
     log(`Modo Jogo ligado (${lv.n}) — ${res.ok} ajustes`);
   } else {
     const res=await runDeck('Desligando Modo Jogo',GM.owned.filter(id=>applied.has(id)).map(id=>({o:byId(id),on:false})));
+    if(GM.savedCurves){curves=GM.savedCurves;delete GM.savedCurves;saveCurves()}
     GM.on=false; GM.owned=[]; saveGM(); log(`Modo Jogo desligado — ${res.ok} ajustes devolvidos`);
   }
   renderGM(); renderOpts();
@@ -461,7 +464,7 @@ $('suBody').onclick=async e=>{const b=e.target.closest('[data-su]');if(!b)return
   try{if(REAL)await inv('set_startup',{name:s.name,root:s.root,sub:s.sub,on});s.on=on;log(`${on?'Habilitado':'Desabilitado'} na inicialização: ${s.name}`);loadStartup()}catch(err){toast('Erro: '+err)}};
 
 /* ============ temperatura e alerta sonoro ============ */
-let AL=LS.get('alerts2',{cpu:85,gpu:80,ssd:65,sound:true,tone:'siren',vol:70,rep:60,top:true}), lastAlert=0;
+let AL=LS.get('alerts2',{cpu:85,gpu:80,ssd:65,sound:true,tone:'soft',vol:70,rep:60,top:true}), lastAlert=0;
 const saveAL=()=>LS.set('alerts2',AL);
 function initAlerts(){$('alCpu').value=AL.cpu;$('alGpu').value=AL.gpu;$('alSsd').value=AL.ssd;$('alTone').value=AL.tone;$('alVol').value=AL.vol;$('alRep').value=AL.rep;$('alSound').classList.toggle('on',AL.sound);$('alTop').classList.toggle('on',AL.top)}
 ['alCpu','alGpu','alSsd'].forEach(id=>$(id).onchange=e=>{AL[{alCpu:'cpu',alGpu:'gpu',alSsd:'ssd'}[id]]=+e.target.value;saveAL()});
@@ -470,9 +473,10 @@ $('alSound').onclick=()=>{AL.sound=!AL.sound;saveAL();initAlerts()};$('alTop').o
 $('alTest').onclick=()=>showAlert('Teste de alerta','Assim que o Foguete vai te avisar.');
 let ac=null;
 function beep(){try{ac=ac||new AudioContext();const v=AL.vol/100*.35,t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);g.gain.value=0;
-  if(AL.tone==='siren'){o.type='sawtooth';for(let i=0;i<3;i++){o.frequency.setValueAtTime(650,t+i*.5);o.frequency.linearRampToValueAtTime(1250,t+i*.5+.45)}g.gain.setValueAtTime(v,t);g.gain.setValueAtTime(0,t+1.5)}
-  else if(AL.tone==='beep'){o.type='square';o.frequency.value=950;[0,.22,.6,.82].forEach(s=>{g.gain.setValueAtTime(v,t+s);g.gain.setValueAtTime(0,t+s+.14)})}
-  else{o.type='sine';o.frequency.setValueAtTime(660,t);o.frequency.setValueAtTime(880,t+.35);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.05);g.gain.linearRampToValueAtTime(0,t+.9)}
+  o.type='sine';g.gain.setValueAtTime(0,t);
+  const notes=AL.tone==='chime'?[[784,0],[988,.3],[1175,.6]]:AL.tone==='double'?[[660,0],[880,.35],[660,.9],[880,1.25]]:[[660,0],[880,.35]];
+  notes.forEach(([f,s])=>{o.frequency.setValueAtTime(f,t+s);g.gain.setValueAtTime(0,t+s);g.gain.linearRampToValueAtTime(v,t+s+.05);g.gain.linearRampToValueAtTime(v*.6,t+s+.3)});
+  const end=notes[notes.length-1][1]+.6;g.gain.linearRampToValueAtTime(0,t+end)
   o.start(t);o.stop(t+1.6)}catch{}}
 function showAlert(title,text){
   if(AL.sound)beep();

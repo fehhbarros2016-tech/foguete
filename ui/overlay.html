@@ -25,9 +25,9 @@ const LS = {get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{
 const N = {fps:'FPS',low:'1% low',cpu:'CPU',gpu:'GPU',ct:'CPU °C',gt:'GPU °C',ram:'RAM',vram:'VRAM',clk:'GPU MHz',ping:'Ping',fan:'Fans'};
 const r = v => v==null ? '—' : Math.round(v);
 let cfg = LS.get('ovl',{fps:1,low:1,cpu:1,gpu:1,ct:1,gt:1,ram:1,vram:1,clk:0,ping:1,fan:0});
-let al = LS.get('alerts',{cpu:85,gpu:80});
+let al = LS.get('alerts2',{cpu:85,gpu:80});
 function edit(){ o.classList.toggle('edit', !!LS.get('ovlEdit',false)) }
-addEventListener('storage', e => { if(e.key==='ovl') cfg=LS.get('ovl',cfg); if(e.key==='alerts') al=LS.get('alerts',al); if(e.key==='ovlEdit') edit() });
+addEventListener('storage', e => { if(e.key==='ovl') cfg=LS.get('ovl',cfg); if(e.key==='alerts2') al=LS.get('alerts2',al); if(e.key==='ovlEdit') edit() });
 o.addEventListener('mousedown', () => { if (o.classList.contains('edit')) T.window.getCurrentWindow().startDragging() });
 edit();
 
