@@ -1,4 +1,8 @@
 name: build
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
@@ -70,8 +74,18 @@ jobs:
           name: Foguete-setup
           path: src-tauri/target/release/bundle/nsis/*-setup.exe
 
+      - name: Versão
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          "v=$v" >> $env:GITHUB_OUTPUT
+
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.v }}
+          name: Foguete ${{ steps.ver.outputs.v }}
+          target_commitish: ${{ github.sha }}
           files: src-tauri/target/release/bundle/nsis/*-setup.exe
