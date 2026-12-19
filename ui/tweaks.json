@@ -1,141 +1,1433 @@
 {
-"tabs": {"sistema":"Sistema","cpu":"Processador","ram":"Memória","gpu":"GPU","disco":"Disco","rede":"Rede","agressivo":"Agressivo"},
-"items": [
-
-{"tab":"sistema","id":"plano","t":"Plano Desempenho Máximo","d":"Ativa o plano \"Ultimate Performance\" escondido do Windows. CPU não reduz clock entre quadros.","fps":2,"low":5,"k":"m","src":"PC-Tuning / TechSpot","safe":1,"kind":"toggle",
- "apply":"$o=powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61; $g=[regex]::Match(($o|Out-String),'[0-9a-fA-F-]{36}').Value; if(-not $g){throw 'plano não criado'}; powercfg -changename $g 'Foguete Maximo' | Out-Null; SaveVal plano activeScheme ([regex]::Match((powercfg -getactivescheme|Out-String),'[0-9a-fA-F-]{36}').Value); powercfg -setactive $g",
- "revert":"$p=LoadVal plano activeScheme; if(-not $p){$p='381b4222-f694-41f0-9685-ff5bb260df2e'}; powercfg -setactive $p; powercfg -list | Select-String 'Foguete Maximo' | % { $g=[regex]::Match($_.Line,'[0-9a-fA-F-]{36}').Value; if($g -and $g -ne $p){powercfg -delete $g} }"},
-
-{"tab":"sistema","id":"gamemode","t":"Modo de Jogo + prioridade","d":"Liga o Modo de Jogo e dá mais fatia de CPU pro programa em primeiro plano (o jogo).","fps":1,"low":4,"k":"m","src":"Evetech / Windows Central","safe":1,"kind":"toggle",
- "apply":"SetReg gamemode 'HKCU:\\Software\\Microsoft\\GameBar' AutoGameModeEnabled 1; SetReg gamemode 'HKCU:\\Software\\Microsoft\\GameBar' AllowAutoGameMode 1; SetReg gamemode 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl' Win32PrioritySeparation 38",
- "revert":"RestoreAll gamemode"},
-
-{"tab":"sistema","id":"startup","t":"Limpar inicialização","d":"Abre a lista de programas que iniciam com o Windows pra você desligar os pesados (launchers, updaters, Teams…).","fps":1,"low":3,"ram":"-0,8 a 2 GB","k":"e","src":"estimado pelo nº de apps","safe":1,"kind":"page","page":"proc"},
-
-{"tab":"sistema","id":"bgapps","t":"Desligar apps em segundo plano","d":"Apps da loja param de rodar escondidos.","fps":0,"low":2,"ram":"-200 a 500 MB","k":"e","src":"estimado","safe":1,"kind":"toggle",
- "apply":"SetReg bgapps 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications' GlobalUserDisabled 1; SetReg bgapps 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy' LetAppsRunInBackground 2",
- "revert":"RestoreAll bgapps"},
-
-{"tab":"sistema","id":"visual","t":"Efeitos visuais leves","d":"Desliga animações e sombras do Windows. Fontes continuam suaves.","fps":0,"low":1,"k":"e","src":"estimado","safe":1,"kind":"toggle","reboot":"logoff",
- "apply":"SetReg visual 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects' VisualFXSetting 2; SetReg visual 'HKCU:\\Control Panel\\Desktop' FontSmoothing '2' String; SetReg visual 'HKCU:\\Control Panel\\Desktop\\WindowMetrics' MinAnimate '0' String; SetReg visual 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize' EnableTransparency 0",
- "revert":"RestoreAll visual"},
-
-{"tab":"sistema","id":"telem","t":"Telemetria e Copilot fora","d":"Desliga coleta de dados (DiagTrack), relatório de erros e o Copilot.","fps":0,"low":2,"ram":"-100 MB","k":"e","src":"O&O ShutUp10 / WinUtil","safe":1,"kind":"toggle",
- "apply":"SetReg telem 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' AllowTelemetry 0; SetReg telem 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting' Disabled 1; SetReg telem 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot' TurnOffWindowsCopilot 1; SetSvc telem DiagTrack Disabled; SetSvc telem dmwappushservice Disabled",
- "revert":"RestoreAll telem"},
-
-{"tab":"sistema","id":"timer","t":"Timer de alta resolução","d":"Enquanto o Foguete está aberto, o timer do Windows roda a 1 ms. Frame time mais estável.","fps":0,"low":3,"k":"m","src":"Calypto Latency Guide","safe":1,"kind":"toggle",
- "apply":"SetReg timer 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel' GlobalTimerResolutionRequests 1",
- "revert":"RestoreAll timer"},
-
-{"tab":"sistema","id":"notif","t":"Foco total (sem dicas e propaganda)","d":"Desliga dicas, sugestões e propaganda do Windows no Iniciar e nas notificações.","fps":0,"low":1,"k":"e","src":"estimado","safe":1,"kind":"toggle",
- "apply":"$p='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager'; foreach($n in 'SubscribedContent-338389Enabled','SubscribedContent-338388Enabled','SubscribedContent-310093Enabled','SubscribedContent-353698Enabled','SoftLandingEnabled','SystemPaneSuggestionsEnabled','SilentInstalledAppsEnabled'){SetReg notif $p $n 0}",
- "revert":"RestoreAll notif"},
-
-{"tab":"cpu","id":"parking","t":"Desligar core parking","d":"Todos os núcleos ficam acordados. Menos atraso quando o jogo pede CPU de repente.","fps":1,"low":5,"k":"m","src":"PC-Tuning","safe":1,"kind":"toggle",
- "apply":"SetPow parking sub_processor CPMINCORES 100",
- "revert":"RestoreAll parking"},
-
-{"tab":"cpu","id":"minstate","t":"Estado mínimo do processador 100%","d":"CPU fica no clock alto. Gasta mais energia, mas não \"dorme\" no meio do jogo.","fps":1,"low":4,"k":"m","src":"testes de comunidade","safe":1,"kind":"toggle",
- "apply":"SetPow minstate sub_processor PROCTHROTTLEMIN 100",
- "revert":"RestoreAll minstate"},
-
-{"tab":"cpu","id":"boost","t":"Turbo agressivo","d":"Modo de boost \"Agressivo\" no plano de energia. O i5 sobe pro turbo mais rápido.","fps":2,"low":3,"k":"e","src":"estimado","safe":1,"kind":"toggle",
- "apply":"SetPow boost sub_processor PERFBOOSTMODE 2",
- "revert":"RestoreAll boost"},
-
-{"tab":"cpu","id":"irq","t":"GPU em modo MSI","d":"Interrupções da placa de vídeo por MSI. Menos latência de DPC.","fps":0,"low":3,"k":"m","src":"MSI Mode Utility / PC-Tuning","safe":1,"kind":"toggle","reboot":"reboot",
- "apply":"Get-PnpDevice -Class Display -PresentOnly | ? InstanceId -like 'PCI\\VEN_10DE*' | % { SetReg irq (\"HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\\"+$_.InstanceId+\"\\Device Parameters\\Interrupt Management\\MessageSignaledInterruptProperties\") MSISupported 1 }",
- "revert":"RestoreAll irq"},
-
-{"tab":"ram","id":"xmp","t":"Conferir XMP 3333","d":"Lê a velocidade real da RAM. Se estiver abaixo de 3333, mostra como ligar o XMP na BIOS da ASUS.","fps":8,"low":15,"k":"m","src":"Hardware Unboxed (DDR4 2133 vs 3200)","safe":1,"kind":"check","check":"ram"},
-
-{"tab":"ram","id":"sysmain","t":"Desligar SysMain","d":"Para o Superfetch. Com 32 GB e SSD, ele mais atrapalha (disco 100% do nada no HDD).","fps":0,"low":2,"k":"e","src":"estimado","safe":1,"kind":"toggle",
- "apply":"SetSvc sysmain SysMain Disabled",
- "revert":"RestoreAll sysmain"},
-
-{"tab":"ram","id":"standby","t":"Limpar memória standby","d":"O Foguete esvazia a lista standby quando passa de 4 GB e a RAM livre cai. Evita travada em jogo aberto há horas.","fps":0,"low":6,"k":"m","src":"ISLC / testes de comunidade","safe":1,"kind":"toggle",
- "apply":"","revert":""},
-
-{"tab":"ram","id":"compress","t":"Desligar compressão de memória","d":"Com 32 GB não precisa. Economiza CPU.","fps":0,"low":1,"k":"e","src":"estimado","safe":1,"kind":"toggle",
- "apply":"Disable-MMAgent -MemoryCompression",
- "revert":"Enable-MMAgent -MemoryCompression"},
-
-{"tab":"gpu","id":"rebar","t":"Resizable BAR","d":"Confere se está ligado. Se não, mostra o passo a passo (BIOS ASUS + atualização de VBIOS da RTX 2060).","fps":3,"low":4,"k":"m","src":"Hardware Unboxed / TechPowerUp","safe":1,"kind":"check","check":"rebar"},
-
-{"tab":"gpu","id":"hags","t":"Agendamento acelerado de GPU","d":"Liga o HAGS. Menos carga na CPU pra mandar quadros.","fps":1,"low":2,"k":"m","src":"Evetech / TechSpot","safe":1,"kind":"toggle","reboot":"reboot",
- "apply":"SetReg hags 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' HwSchMode 2",
- "revert":"RestoreAll hags"},
-
-{"tab":"gpu","id":"nvprof","t":"Perfil NVIDIA desempenho","d":"Passo a passo no Painel NVIDIA: energia \"Máximo desempenho\", shader cache 10 GB, baixa latência \"Ligado\".","fps":2,"low":4,"k":"m","src":"NVIDIA / TechOptimized","safe":1,"kind":"guide",
- "steps":["Clique direito na área de trabalho → Painel de Controle NVIDIA","Gerenciar as configurações 3D → Configurações globais","Modo de gerenciamento de energia: Preferir desempenho máximo","Tamanho do cache do shader: 10 GB","Modo de baixa latência: Ligado","Filtragem de textura - Qualidade: Alto desempenho","Aplicar"]},
-
-{"tab":"gpu","id":"uv","t":"Undervolt fácil (trava clock)","d":"Trava o clock máximo da 2060 em 1755 MHz. A placa usa voltagem menor: mesmo FPS na prática, bem mais gelada e quieta.","fps":-1,"low":1,"temp":"-8 a -12 °C","k":"m","src":"testes de comunidade RTX 20","safe":1,"kind":"toggle","boot":1,
- "apply":"nvidia-smi -lgc 300,1755 | Out-Null; if($LASTEXITCODE){throw 'nvidia-smi recusou (driver antigo?)'}",
- "revert":"nvidia-smi -rgc | Out-Null"},
-
-{"tab":"gpu","id":"pl","t":"Power limit -10%","d":"Reduz o consumo máximo da GPU. Custa ~2% de FPS e baixa vários graus.","fps":-2,"low":0,"temp":"-5 a -8 °C","k":"m","src":"Gamers Nexus (power scaling)","safe":1,"kind":"toggle","boot":1,
- "apply":"$d=[double](nvidia-smi --query-gpu=power.default_limit --format=csv,noheader,nounits); nvidia-smi -pl ([math]::Round($d*0.9)) | Out-Null; if($LASTEXITCODE){throw 'nvidia-smi recusou'}",
- "revert":"$d=[double](nvidia-smi --query-gpu=power.default_limit --format=csv,noheader,nounits); nvidia-smi -pl ([math]::Round($d)) | Out-Null"},
-
-{"tab":"gpu","id":"shader","t":"Limpar shader cache","d":"Apaga cache velho e corrompido. Resolve travada depois de update de driver. O jogo recompila na 1ª vez.","fps":0,"low":3,"k":"e","src":"estimado","safe":1,"kind":"action",
- "apply":"$t=0; foreach($p in \"$env:LOCALAPPDATA\\NVIDIA\\DXCache\",\"$env:LOCALAPPDATA\\NVIDIA\\GLCache\",\"$env:LOCALAPPDATA\\D3DSCache\",\"$env:LOCALAPPDATA\\NVIDIA Corporation\\NV_Cache\"){ if(Test-Path $p){ $t+=(Get-ChildItem $p -Recurse -Force -EA 0|Measure-Object Length -Sum).Sum; Get-ChildItem $p -Force -EA 0 | Remove-Item -Recurse -Force -EA 0 } }; 'Liberado: {0:N0} MB' -f ($t/1MB)"},
-
-{"tab":"gpu","id":"overlays","t":"Desligar Xbox Game Bar e DVR","d":"Desliga gravação em segundo plano e a Game Bar. O overlay do Foguete continua.","fps":1,"low":3,"k":"m","src":"testes de comunidade","safe":1,"kind":"toggle",
- "apply":"SetReg overlays 'HKCU:\\System\\GameConfigStore' GameDVR_Enabled 0; SetReg overlays 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR' AllowGameDVR 0; SetReg overlays 'HKCU:\\Software\\Microsoft\\GameBar' UseNexusForGameBarEnabled 0; SetReg overlays 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR' AppCaptureEnabled 0",
- "revert":"RestoreAll overlays"},
-
-{"tab":"disco","id":"trim","t":"TRIM no SSD","d":"Garante TRIM ligado e roda agora. SSD continua rápido com o tempo.","fps":0,"low":2,"k":"m","src":"Microsoft / AnandTech","safe":1,"kind":"action",
- "apply":"fsutil behavior set DisableDeleteNotify 0 | Out-Null; Get-PhysicalDisk | ? MediaType -eq 'SSD' | Get-Disk | Get-Partition | ? DriveLetter | % { Optimize-Volume -DriveLetter $_.DriveLetter -ReTrim -EA 0 }; 'TRIM executado'"},
-
-{"tab":"disco","id":"defrag","t":"Desfragmentar HDD","d":"Desfragmenta só o HDD (nunca o SSD). Pode demorar; roda em segundo plano.","fps":0,"low":2,"k":"e","src":"estimado","safe":1,"kind":"action",
- "apply":"$n=0; Get-PhysicalDisk | ? MediaType -eq 'HDD' | Get-Disk | Get-Partition | ? DriveLetter | % { Optimize-Volume -DriveLetter $_.DriveLetter -Defrag -EA 0; $n++ }; \"$n disco(s) desfragmentado(s)\""},
-
-{"tab":"disco","id":"ssdfree","t":"Espaço livre no SSD","d":"SSD de 256 GB cheio perde velocidade. Mostra quanto está livre e o que ocupa mais.","fps":0,"low":4,"k":"m","src":"AnandTech (SSD fill)","safe":1,"kind":"check","check":"ssd"},
-
-{"tab":"disco","id":"clean","t":"Limpeza profunda","d":"Temp, cache, restos do Windows Update, logs e lixeira.","fps":0,"low":0,"space":"+5 a 25 GB","k":"e","src":"estimado","safe":1,"kind":"action",
- "apply":"$b=(Get-PSDrive C).Free; foreach($p in \"$env:TEMP\",\"$env:WINDIR\\Temp\",\"$env:WINDIR\\Prefetch\",\"$env:LOCALAPPDATA\\CrashDumps\"){Get-ChildItem $p -Force -EA 0 | Remove-Item -Recurse -Force -EA 0}; Stop-Service wuauserv -Force -EA 0; Get-ChildItem \"$env:WINDIR\\SoftwareDistribution\\Download\" -Force -EA 0 | Remove-Item -Recurse -Force -EA 0; Start-Service wuauserv -EA 0; Clear-RecycleBin -Force -EA 0; Dism.exe /online /Cleanup-Image /StartComponentCleanup /Quiet | Out-Null; 'Liberado: {0:N1} GB' -f (((Get-PSDrive C).Free-$b)/1GB)"},
-
-{"tab":"disco","id":"index","t":"Sem indexação no HDD","d":"Para de indexar o HDD inteiro. Menos disco a 100%.","fps":0,"low":2,"k":"e","src":"estimado","safe":1,"kind":"toggle",
- "apply":"Get-PhysicalDisk | ? MediaType -eq 'HDD' | Get-Disk | Get-Partition | ? DriveLetter | % { $v=Get-CimInstance Win32_Volume -Filter \"DriveLetter='$($_.DriveLetter):'\"; if($v){ $v | Set-CimInstance -Property @{IndexingEnabled=$false} } }",
- "revert":"Get-PhysicalDisk | ? MediaType -eq 'HDD' | Get-Disk | Get-Partition | ? DriveLetter | % { $v=Get-CimInstance Win32_Volume -Filter \"DriveLetter='$($_.DriveLetter):'\"; if($v){ $v | Set-CimInstance -Property @{IndexingEnabled=$true} } }"},
-
-{"tab":"disco","id":"8dot3","t":"NTFS sem 8.3 e last access","d":"Menos escrita no disco a cada arquivo aberto.","fps":0,"low":1,"k":"e","src":"PC-Tuning","safe":1,"kind":"toggle",
- "apply":"fsutil 8dot3name set 1 | Out-Null; fsutil behavior set disablelastaccess 1 | Out-Null",
- "revert":"fsutil 8dot3name set 2 | Out-Null; fsutil behavior set disablelastaccess 2 | Out-Null"},
-
-{"tab":"rede","id":"nagle","t":"Desligar Nagle","d":"Pacotes saem na hora, sem esperar juntar. Menos latência em jogo online.","fps":0,"low":0,"ping":"-2 a -10 ms","k":"m","src":"testes de comunidade","safe":1,"kind":"toggle",
- "apply":"Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces' | % { $p=$_.PSPath -replace '^Microsoft.PowerShell.Core\\\\Registry::','Registry::'; SetReg nagle $p TcpAckFrequency 1; SetReg nagle $p TCPNoDelay 1 }",
- "revert":"RestoreAll nagle"},
-
-{"tab":"rede","id":"dns","t":"DNS Cloudflare","d":"Troca o DNS da operadora pelo 1.1.1.1. Sites e lobbies carregam mais rápido.","fps":0,"low":0,"ping":"carrega mais rápido","k":"m","src":"DNSPerf","safe":1,"kind":"toggle",
- "apply":"Get-NetAdapter -Physical | ? Status -eq 'Up' | % { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses 1.1.1.1,1.0.0.1 }; Clear-DnsClientCache",
- "revert":"Get-NetAdapter -Physical | % { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses }; Clear-DnsClientCache"},
-
-{"tab":"rede","id":"nic","t":"Placa de rede em desempenho","d":"Desliga economia de energia, Green Ethernet e moderação de interrupção.","fps":0,"low":1,"ping":"-1 a -3 ms","k":"m","src":"PC-Tuning","safe":1,"kind":"toggle",
- "apply":"Get-NetAdapter -Physical | % { Disable-NetAdapterPowerManagement -Name $_.Name -NoRestart -EA 0; foreach($k in '*EEE','*InterruptModeration','*FlowControl'){ Set-NetAdapterAdvancedProperty -Name $_.Name -RegistryKeyword $k -RegistryValue 0 -NoRestart -EA 0 }; Restart-NetAdapter -Name $_.Name -EA 0 }",
- "revert":"Get-NetAdapter -Physical | % { Enable-NetAdapterPowerManagement -Name $_.Name -NoRestart -EA 0; foreach($k in '*EEE','*InterruptModeration','*FlowControl'){ Reset-NetAdapterAdvancedProperty -Name $_.Name -RegistryKeyword $k -NoRestart -EA 0 }; Restart-NetAdapter -Name $_.Name -EA 0 }"},
-
-{"tab":"agressivo","id":"vbs","t":"Desligar VBS / Isolamento de núcleo","d":"Maior ganho em CPU Intel. Reduz a proteção contra alguns ataques de kernel.","fps":5,"low":8,"k":"m","src":"Tom's Hardware / PC Gamer","safe":0,"kind":"toggle","reboot":"reboot",
- "apply":"SetReg vbs 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard' EnableVirtualizationBasedSecurity 0; SetReg vbs 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity' Enabled 0; bcdedit /set hypervisorlaunchtype off | Out-Null",
- "revert":"RestoreAll vbs; bcdedit /set hypervisorlaunchtype auto | Out-Null"},
-
-{"tab":"agressivo","id":"spectre","t":"Desligar mitigações Spectre/Meltdown","d":"Ganho em jogos que puxam muito CPU. Menos proteção contra ataques de CPU.","fps":2,"low":4,"k":"m","src":"Phoronix / testes Intel 12ª","safe":0,"kind":"toggle","reboot":"reboot",
- "apply":"$p='HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management'; SetReg spectre $p FeatureSettingsOverride 3; SetReg spectre $p FeatureSettingsOverrideMask 3",
- "revert":"RestoreAll spectre"},
-
-{"tab":"agressivo","id":"wu","t":"Pausar Windows Update (35 dias)","d":"Sem update baixando no meio do jogo. O Foguete avisa quando for reativar.","fps":0,"low":3,"k":"e","src":"estimado","safe":0,"kind":"toggle",
- "apply":"$s=(Get-Date).ToUniversalTime(); $e=$s.AddDays(35); $f='yyyy-MM-ddTHH:mm:ssZ'; $p='HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings'; foreach($n in 'PauseUpdatesStartTime','PauseFeatureUpdatesStartTime','PauseQualityUpdatesStartTime'){SetReg wu $p $n $s.ToString($f) String}; foreach($n in 'PauseUpdatesExpiryTime','PauseFeatureUpdatesEndTime','PauseQualityUpdatesEndTime'){SetReg wu $p $n $e.ToString($f) String}",
- "revert":"RestoreAll wu"},
-
-{"tab":"agressivo","id":"services","t":"Serviços enxutos","d":"Coloca ~20 serviços inúteis em manual ou desligado (fax, Xbox, mapas, telefone, registro remoto…).","fps":1,"low":3,"ram":"-300 MB","k":"e","src":"WinUtil / PC-Tuning","safe":0,"kind":"toggle",
- "apply":"foreach($s in 'Fax','RetailDemo','RemoteRegistry','MapsBroker','lfsvc','wisvc','WerSvc','DiagTrack'){SetSvc services $s Disabled}; foreach($s in 'XblAuthManager','XblGameSave','XboxNetApiSvc','XboxGipSvc','PhoneSvc','TrkWks','SharedAccess','WpcMonSvc','SEMgrSvc','PcaSvc','WSearch'){SetSvc services $s Manual}",
- "revert":"RestoreAll services"},
-
-{"tab":"agressivo","id":"hpet","t":"Dynamic tick desligado","d":"Timer do sistema mais constante. Em alguns PCs melhora o frame time, em outros não: compare no Comparador de jogos.","fps":1,"low":3,"k":"m","src":"resultado varia muito","safe":0,"kind":"toggle","reboot":"reboot",
- "apply":"bcdedit /deletevalue useplatformclock 2>$null | Out-Null; bcdedit /set disabledynamictick yes | Out-Null",
- "revert":"bcdedit /deletevalue disabledynamictick | Out-Null"},
-
-{"tab":"agressivo","id":"debloat","t":"Debloat pesado","d":"Remove apps que vêm com o Windows (Notícias, Clipchamp, Paciência, Dicas, Feedback, Mapas…). Pra voltar, só reinstalando pela loja.","fps":0,"low":1,"ram":"-200 MB","k":"e","src":"WinUtil","safe":0,"kind":"action",
- "apply":"$n=0; foreach($a in 'Microsoft.BingNews','Clipchamp.Clipchamp','Microsoft.MicrosoftSolitaireCollection','Microsoft.GetHelp','Microsoft.Getstarted','Microsoft.WindowsFeedbackHub','Microsoft.WindowsMaps','Microsoft.People','Microsoft.Microsoft3DViewer','Microsoft.MixedReality.Portal','Microsoft.SkypeApp','Microsoft.ZuneVideo','Microsoft.MicrosoftOfficeHub','Microsoft.549981C3F5F10','Microsoft.Todos','Microsoft.PowerAutomateDesktop'){ Get-AppxPackage -AllUsers $a -EA 0 | % { Remove-AppxPackage $_ -AllUsers -EA 0; $n++ }; Get-AppxProvisionedPackage -Online -EA 0 | ? DisplayName -eq $a | Remove-AppxProvisionedPackage -Online -EA 0 | Out-Null }; \"$n app(s) removido(s)\""}
-]}
+ "tabs": {
+  "sistema": "Sistema",
+  "privacidade": "Privacidade",
+  "cpu": "Processador",
+  "ram": "Memória",
+  "gpu": "Placa de vídeo",
+  "disco": "Disco",
+  "rede": "Rede",
+  "agressivo": "Agressivo",
+  "ferramentas": "Ferramentas"
+ },
+ "gamemode": {
+  "leve": {
+   "n": "Leve",
+   "d": "Só o básico, zero risco.",
+   "ids": [
+    "plano",
+    "gamemode",
+    "overlays",
+    "notif",
+    "timer"
+   ]
+  },
+  "equilibrado": {
+   "n": "Equilibrado",
+   "d": "O recomendado pra jogar.",
+   "ids": [
+    "plano",
+    "gamemode",
+    "overlays",
+    "notif",
+    "timer",
+    "parking",
+    "minstate",
+    "standby",
+    "bgapps",
+    "throttle",
+    "nagle",
+    "netthr"
+   ]
+  },
+  "maximo": {
+   "n": "Máximo",
+   "d": "Tudo que é seguro, no talo.",
+   "ids": [
+    "plano",
+    "gamemode",
+    "overlays",
+    "notif",
+    "timer",
+    "parking",
+    "minstate",
+    "standby",
+    "bgapps",
+    "throttle",
+    "nagle",
+    "netthr",
+    "boost",
+    "sysmain",
+    "fso"
+   ]
+  },
+  "extremo": {
+   "n": "Extremo",
+   "d": "Inclui agressivos que dá pra desfazer sem dor: pausa o Windows Update, enxuga serviços e trava o timer. Não mexe em segurança (VBS/Spectre).",
+   "ids": [
+    "plano",
+    "gamemode",
+    "overlays",
+    "notif",
+    "timer",
+    "parking",
+    "minstate",
+    "standby",
+    "bgapps",
+    "throttle",
+    "nagle",
+    "netthr",
+    "boost",
+    "sysmain",
+    "fso",
+    "wu",
+    "services",
+    "hpet"
+   ]
+  }
+ },
+ "items": [
+  {
+   "tab": "sistema",
+   "id": "plano",
+   "t": "Plano Desempenho Máximo",
+   "d": "Ativa o plano \"Ultimate Performance\" escondido do Windows. CPU não reduz clock entre quadros.",
+   "fps": 2,
+   "low": 5,
+   "k": "m",
+   "src": "PC-Tuning / TechSpot",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "$o=powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61; $g=[regex]::Match(($o|Out-String),'[0-9a-fA-F-]{36}').Value; if(-not $g){throw 'plano não criado'}; powercfg -changename $g 'Foguete Maximo' | Out-Null; SaveVal plano activeScheme ([regex]::Match((powercfg -getactivescheme|Out-String),'[0-9a-fA-F-]{36}').Value); powercfg -setactive $g",
+   "revert": "$p=LoadVal plano activeScheme; if(-not $p){$p='381b4222-f694-41f0-9685-ff5bb260df2e'}; powercfg -setactive $p; powercfg -list | Select-String 'Foguete Maximo' | % { $g=[regex]::Match($_.Line,'[0-9a-fA-F-]{36}').Value; if($g -and $g -ne $p){powercfg -delete $g} }",
+   "grp": "Energia",
+   "req": [],
+   "help": {
+    "o": "Ativa um plano de energia feito pra desempenho máximo.",
+    "c": "Copia o plano oculto \"Ultimate Performance\" do Windows e deixa ele ativo. A CPU para de reduzir o clock entre um quadro e outro e responde mais rápido.",
+    "r": "Consome um pouco mais de energia em repouso. Em notebook na bateria, a bateria dura menos.",
+    "u": "Volta pro plano que você usava antes e apaga o plano criado."
+   }
+  },
+  {
+   "tab": "sistema",
+   "id": "gamemode",
+   "t": "Modo de Jogo + prioridade",
+   "d": "Liga o Modo de Jogo e dá mais fatia de CPU pro programa em primeiro plano (o jogo).",
+   "fps": 1,
+   "low": 4,
+   "k": "m",
+   "src": "Evetech / Windows Central",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg gamemode 'HKCU:\\Software\\Microsoft\\GameBar' AutoGameModeEnabled 1; SetReg gamemode 'HKCU:\\Software\\Microsoft\\GameBar' AllowAutoGameMode 1; SetReg gamemode 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl' Win32PrioritySeparation 38",
+   "revert": "RestoreAll gamemode",
+   "grp": "Jogos",
+   "req": [],
+   "help": {
+    "o": "Liga o Modo de Jogo e dá prioridade pro programa em primeira tela.",
+    "c": "Ativa o Game Mode (o Windows segura atualizações e tarefas de fundo durante o jogo) e muda o Win32PrioritySeparation para 0x26: o processo em foco ganha fatias de CPU mais longas.",
+    "r": "Praticamente nenhum. Em PCs muito fracos, programas abertos atrás do jogo podem ficar mais lentos.",
+    "u": "Os valores originais do registro são restaurados."
+   }
+  },
+  {
+   "t": "Jogos em janela otimizados",
+   "d": "Jogos em janela/sem borda com latência de tela cheia (modelo flip do DirectX).",
+   "fps": 1,
+   "low": 3,
+   "k": "m",
+   "src": "Microsoft / Blur Busters",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg fso 'HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences' DirectXUserGlobalSettings 'SwapEffectUpgradeEnable=1;' String",
+   "revert": "RestoreAll fso",
+   "id": "fso",
+   "tab": "sistema",
+   "grp": "Jogos",
+   "req": [
+    "win11"
+   ],
+   "help": {
+    "o": "Otimização para jogos em janela e sem borda (Windows 11).",
+    "c": "Liga o SwapEffectUpgrade do DirectX: jogos DX10/11 em janela passam a usar o modelo flip, com menos latência e suporte a VRR, como se estivessem em tela cheia.",
+    "r": "Raro: algum jogo antigo pode piscar ao alternar janelas.",
+    "u": "Remove a opção do registro e volta ao padrão."
+   }
+  },
+  {
+   "tab": "sistema",
+   "id": "timer",
+   "t": "Timer de alta resolução",
+   "d": "Enquanto o Foguete está aberto, o timer do Windows roda a 1 ms. Frame time mais estável.",
+   "fps": 0,
+   "low": 3,
+   "k": "m",
+   "src": "Calypto Latency Guide",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg timer 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel' GlobalTimerResolutionRequests 1",
+   "revert": "RestoreAll timer",
+   "grp": "Jogos",
+   "req": [],
+   "help": {
+    "o": "Deixa o relógio interno do Windows mais preciso enquanto o Foguete está aberto.",
+    "c": "O Foguete pede um timer de 1 ms ao sistema (timeBeginPeriod). Jogos e o agendador passam a acordar no tempo certo, o que deixa o frame time mais estável. No Windows 11 também libera o pedido globalmente.",
+    "r": "Gasta um pouco mais de energia. Sem efeito com o Foguete fechado.",
+    "u": "O pedido de timer é liberado e o registro volta ao original."
+   }
+  },
+  {
+   "tab": "sistema",
+   "id": "visual",
+   "t": "Efeitos visuais leves",
+   "d": "Desliga animações e sombras do Windows. Fontes continuam suaves.",
+   "fps": 0,
+   "low": 1,
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "toggle",
+   "reboot": "logoff",
+   "apply": "SetReg visual 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects' VisualFXSetting 2; SetReg visual 'HKCU:\\Control Panel\\Desktop' FontSmoothing '2' String; SetReg visual 'HKCU:\\Control Panel\\Desktop\\WindowMetrics' MinAnimate '0' String; SetReg visual 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize' EnableTransparency 0",
+   "revert": "RestoreAll visual",
+   "grp": "Aparência",
+   "req": [],
+   "help": {
+    "o": "Desliga animações, sombras e transparência do Windows.",
+    "c": "Muda os efeitos visuais para \"melhor desempenho\", mas mantém as fontes suavizadas pra não ficar feio. Também desliga a transparência da barra de tarefas.",
+    "r": "O Windows fica com cara mais simples. Precisa sair e entrar na conta.",
+    "u": "Volta os efeitos visuais exatamente como estavam."
+   }
+  },
+  {
+   "t": "Desligar Widgets",
+   "d": "Some com o painel de notícias e clima da barra e o processo que fica na RAM.",
+   "fps": 0,
+   "low": 1,
+   "ram": "-150 MB",
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg widgets 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Dsh' AllowNewsAndInterests 0",
+   "revert": "RestoreAll widgets",
+   "id": "widgets",
+   "tab": "sistema",
+   "grp": "Aparência",
+   "req": [
+    "win11"
+   ],
+   "help": {
+    "o": "Tira os Widgets (notícias e clima) da barra de tarefas.",
+    "c": "Desliga o botão de Widgets. O processo de Widgets e o WebView que ele usa param de ficar abertos consumindo RAM.",
+    "r": "Nenhum.",
+    "u": "Liga o botão de Widgets de novo."
+   }
+  },
+  {
+   "tab": "sistema",
+   "id": "notif",
+   "t": "Foco total (sem dicas e propaganda)",
+   "d": "Desliga dicas, sugestões e propaganda do Windows no Iniciar e nas notificações.",
+   "fps": 0,
+   "low": 1,
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "$p='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager'; foreach($n in 'SubscribedContent-338389Enabled','SubscribedContent-338388Enabled','SubscribedContent-310093Enabled','SubscribedContent-353698Enabled','SoftLandingEnabled','SystemPaneSuggestionsEnabled','SilentInstalledAppsEnabled'){SetReg notif $p $n 0}",
+   "revert": "RestoreAll notif",
+   "grp": "Aparência",
+   "req": [],
+   "help": {
+    "o": "Some com dicas, sugestões e propagandas do Windows.",
+    "c": "Desliga as \"experiências sugeridas\" do Gerenciador de Conteúdo: apps promovidos no Iniciar, dicas na tela de bloqueio e sugestões nas notificações.",
+    "r": "Nenhum.",
+    "u": "Restaura cada opção ao valor anterior."
+   }
+  },
+  {
+   "t": "Pesquisa do Iniciar sem Bing",
+   "d": "A busca do Iniciar fica só local: mais rápida e sem enviar o que você digita.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg searchweb 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer' DisableSearchBoxSuggestions 1",
+   "revert": "RestoreAll searchweb",
+   "id": "searchweb",
+   "tab": "sistema",
+   "grp": "Aparência",
+   "req": [],
+   "help": {
+    "o": "Busca do Iniciar só procura no seu PC.",
+    "c": "Desliga as sugestões da web (Bing) na pesquisa do Iniciar. A busca abre mais rápido e não manda o que você digita pra internet.",
+    "r": "Você não vê resultados da web no Iniciar.",
+    "u": "Volta a busca na web."
+   }
+  },
+  {
+   "tab": "sistema",
+   "id": "bgapps",
+   "t": "Desligar apps em segundo plano",
+   "d": "Apps da loja param de rodar escondidos.",
+   "fps": 0,
+   "low": 2,
+   "ram": "-200 a 500 MB",
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg bgapps 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications' GlobalUserDisabled 1; SetReg bgapps 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy' LetAppsRunInBackground 2",
+   "revert": "RestoreAll bgapps",
+   "grp": "Segundo plano",
+   "req": [],
+   "help": {
+    "o": "Impede apps da Microsoft Store de rodar escondidos.",
+    "c": "Liga a política LetAppsRunInBackground = negar. Apps como Fotos, Clima e Your Phone não ficam acordando sozinhos.",
+    "r": "Apps da loja não atualizam notificação quando fechados (ex: Your Phone).",
+    "u": "A política é removida."
+   }
+  },
+  {
+   "tab": "sistema",
+   "id": "startup",
+   "t": "Limpar inicialização",
+   "d": "Abre a lista de programas que iniciam com o Windows pra você desligar os pesados (launchers, updaters, Teams…).",
+   "fps": 1,
+   "low": 3,
+   "ram": "-0,8 a 2 GB",
+   "k": "e",
+   "src": "estimado pelo nº de apps",
+   "safe": 1,
+   "kind": "page",
+   "page": "proc",
+   "grp": "Segundo plano",
+   "req": [],
+   "help": {
+    "o": "Mostra o que abre junto com o Windows pra você escolher o que desligar.",
+    "c": "Abre a aba Processos → Inicialização. Lá você vê o impacto de cada programa e desliga com um clique (do mesmo jeito que o Gerenciador de Tarefas).",
+    "r": "Não desligue antivírus nem drivers de áudio/touchpad.",
+    "u": "Basta ligar de novo na lista."
+   }
+  },
+  {
+   "tab": "privacidade",
+   "id": "telem",
+   "t": "Telemetria e Copilot fora",
+   "d": "Desliga coleta de dados (DiagTrack), relatório de erros e o Copilot.",
+   "fps": 0,
+   "low": 2,
+   "ram": "-100 MB",
+   "k": "e",
+   "src": "O&O ShutUp10 / WinUtil",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg telem 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' AllowTelemetry 0; SetReg telem 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting' Disabled 1; SetReg telem 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot' TurnOffWindowsCopilot 1; SetSvc telem DiagTrack Disabled; SetSvc telem dmwappushservice Disabled",
+   "revert": "RestoreAll telem",
+   "grp": "Coleta de dados",
+   "req": [],
+   "help": {
+    "o": "Desliga a coleta de dados de uso, relatório de erros e o Copilot.",
+    "c": "Para e desativa os serviços DiagTrack e dmwappushservice, coloca AllowTelemetry no mínimo, desliga o Windows Error Reporting e o Copilot.",
+    "r": "Você não manda relatórios de erro pra Microsoft.",
+    "u": "Serviços e registro voltam ao que eram."
+   }
+  },
+  {
+   "t": "ID de propaganda desligado",
+   "d": "Apps param de usar um ID seu pra anúncio personalizado.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "O&O ShutUp10",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg ads 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo' Enabled 0",
+   "revert": "RestoreAll ads",
+   "id": "ads",
+   "tab": "privacidade",
+   "grp": "Coleta de dados",
+   "req": [],
+   "help": {
+    "o": "Desliga o ID de propaganda do Windows.",
+    "c": "O Windows para de criar um identificador pra apps mostrarem anúncios personalizados.",
+    "r": "Nenhum.",
+    "u": "Liga o ID de propaganda de novo."
+   }
+  },
+  {
+   "t": "Histórico de atividades off",
+   "d": "O Windows para de registrar os apps e arquivos que você abre.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "O&O ShutUp10",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "$p='HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System'; SetReg activity $p PublishUserActivities 0; SetReg activity $p UploadUserActivities 0",
+   "revert": "RestoreAll activity",
+   "id": "activity",
+   "tab": "privacidade",
+   "grp": "Coleta de dados",
+   "req": [],
+   "help": {
+    "o": "Desliga o histórico de atividades.",
+    "c": "O Windows para de registrar e enviar quais apps e arquivos você abre (Linha do Tempo).",
+    "r": "Nenhum.",
+    "u": "Volta o histórico."
+   }
+  },
+  {
+   "tab": "cpu",
+   "id": "parking",
+   "t": "Desligar core parking",
+   "d": "Todos os núcleos ficam acordados. Menos atraso quando o jogo pede CPU de repente.",
+   "fps": 1,
+   "low": 5,
+   "k": "m",
+   "src": "PC-Tuning",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetPow parking sub_processor CPMINCORES 100",
+   "revert": "RestoreAll parking",
+   "grp": "Núcleos",
+   "req": [],
+   "help": {
+    "o": "Mantém todos os núcleos acordados.",
+    "c": "Coloca o CPMINCORES do plano em 100%. O Windows para de \"estacionar\" núcleos pra economizar, então quando o jogo precisa de CPU de repente não espera o núcleo acordar.",
+    "r": "Mais consumo em repouso.",
+    "u": "Volta o valor original do plano."
+   }
+  },
+  {
+   "tab": "cpu",
+   "id": "minstate",
+   "t": "Estado mínimo do processador 100%",
+   "d": "CPU fica no clock alto. Gasta mais energia, mas não \"dorme\" no meio do jogo.",
+   "fps": 1,
+   "low": 4,
+   "k": "m",
+   "src": "testes de comunidade",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetPow minstate sub_processor PROCTHROTTLEMIN 100",
+   "revert": "RestoreAll minstate",
+   "grp": "Clock",
+   "req": [],
+   "help": {
+    "o": "Não deixa a CPU baixar muito o clock.",
+    "c": "Estado mínimo do processador = 100%. Reduz a demora pra subir de frequência entre cenas.",
+    "r": "Mais calor e consumo em repouso. Com cooler fraco, prefira deixar desligado.",
+    "u": "Volta o valor anterior (normalmente 5%)."
+   }
+  },
+  {
+   "tab": "cpu",
+   "id": "boost",
+   "t": "Turbo agressivo",
+   "d": "Modo de boost \"Agressivo\" no plano de energia. O i5 sobe pro turbo mais rápido.",
+   "fps": 2,
+   "low": 3,
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetPow boost sub_processor PERFBOOSTMODE 2",
+   "revert": "RestoreAll boost",
+   "grp": "Clock",
+   "req": [],
+   "help": {
+    "o": "Turbo entra mais rápido e fica mais tempo.",
+    "c": "Modo de aumento de desempenho = Agressivo no plano de energia.",
+    "r": "Mais temperatura. Acompanhe no painel.",
+    "u": "Volta o modo de boost anterior."
+   }
+  },
+  {
+   "t": "Sem Power Throttling",
+   "d": "Programas de fundo (OBS, Discord) não são jogados pra modo econômico.",
+   "fps": 0,
+   "low": 2,
+   "k": "e",
+   "src": "Microsoft Docs",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg throttle 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling' PowerThrottlingOff 1",
+   "revert": "RestoreAll throttle",
+   "id": "throttle",
+   "tab": "cpu",
+   "grp": "Clock",
+   "req": [],
+   "help": {
+    "o": "Desliga o \"Power Throttling\" do Windows.",
+    "c": "Impede o Windows de jogar programas em segundo plano (OBS, Discord, launchers) em núcleos lentos/modo econômico. Útil em CPUs Intel 12ª+ com núcleos E e em notebooks.",
+    "r": "Mais consumo. Em notebook na bateria, dura menos.",
+    "u": "Remove a chave e volta ao padrão."
+   }
+  },
+  {
+   "tab": "cpu",
+   "id": "irq",
+   "t": "GPU em modo MSI",
+   "d": "Interrupções da placa de vídeo por MSI. Menos latência de DPC.",
+   "fps": 0,
+   "low": 3,
+   "k": "m",
+   "src": "MSI Mode Utility / PC-Tuning",
+   "safe": 1,
+   "kind": "toggle",
+   "reboot": "reboot",
+   "apply": "Get-PnpDevice -Class Display -PresentOnly | ? InstanceId -like 'PCI\\VEN_10DE*' | % { SetReg irq (\"HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\\"+$_.InstanceId+\"\\Device Parameters\\Interrupt Management\\MessageSignaledInterruptProperties\") MSISupported 1 }",
+   "revert": "RestoreAll irq",
+   "grp": "Latência",
+   "req": [],
+   "help": {
+    "o": "Faz a placa de vídeo usar interrupções MSI.",
+    "c": "Liga MSISupported no registro da GPU. Com MSI, a GPU avisa a CPU por mensagem em vez de linha compartilhada: menos latência de DPC e menos picos.",
+    "r": "Raramente um driver antigo não aceita e dá tela preta no boot. Nesse caso, entre no modo seguro e desfaça pelo ponto de restauração.",
+    "u": "Volta o valor original e pede pra reiniciar."
+   }
+  },
+  {
+   "tab": "ram",
+   "id": "xmp",
+   "t": "Conferir velocidade da RAM (XMP)",
+   "d": "Lê a velocidade real da RAM. Se estiver abaixo do que o pente aguenta, mostra como ligar o XMP/EXPO.",
+   "fps": 8,
+   "low": 15,
+   "k": "m",
+   "src": "Hardware Unboxed (DDR4 2133 vs 3200)",
+   "safe": 1,
+   "kind": "check",
+   "check": "ram",
+   "grp": "Velocidade",
+   "req": [],
+   "help": {
+    "o": "Confere se a RAM está rodando na velocidade que ela pode.",
+    "c": "Lê a velocidade configurada dos pentes e compara com a máxima. Se estiver baixa, mostra o passo a passo pra ligar XMP/EXPO na BIOS da sua placa-mãe.",
+    "r": "Só leitura.",
+    "u": "Nada a desfazer."
+   }
+  },
+  {
+   "tab": "ram",
+   "id": "sysmain",
+   "t": "Desligar SysMain",
+   "d": "Para o Superfetch. Com RAM sobrando e SSD, ele mais atrapalha do que ajuda.",
+   "fps": 0,
+   "low": 2,
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetSvc sysmain SysMain Disabled",
+   "revert": "RestoreAll sysmain",
+   "grp": "Cache",
+   "req": [],
+   "help": {
+    "o": "Desliga o SysMain (antigo Superfetch).",
+    "c": "Para o serviço que pré-carrega programas na RAM. Com bastante RAM e SSD, o ganho dele é pequeno e ele causa uso de disco 100% em HDD.",
+    "r": "Programas usados com frequência podem abrir um pouco mais devagar em HDD.",
+    "u": "O serviço volta como estava."
+   }
+  },
+  {
+   "tab": "ram",
+   "id": "standby",
+   "t": "Limpar memória standby",
+   "d": "O Foguete esvazia a lista standby quando passa de 4 GB e a RAM livre cai. Evita travada em jogo aberto há horas.",
+   "fps": 0,
+   "low": 6,
+   "k": "m",
+   "src": "ISLC / testes de comunidade",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "",
+   "revert": "",
+   "grp": "Cache",
+   "req": [],
+   "help": {
+    "o": "Esvazia a memória standby quando ela enche demais.",
+    "c": "O Foguete checa a cada 15 s: se a lista standby passar de 4 GB e a RAM livre cair abaixo de 2 GB, ele esvazia a lista (igual ao ISLC). Evita travadinhas em jogos abertos há horas.",
+    "r": "Nenhum. Só funciona com o Foguete aberto (pode ser na bandeja).",
+    "u": "Para de esvaziar."
+   }
+  },
+  {
+   "tab": "ram",
+   "id": "compress",
+   "t": "Desligar compressão de memória",
+   "d": "Com 16 GB ou mais não precisa. Economiza CPU.",
+   "fps": 0,
+   "low": 1,
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "Disable-MMAgent -MemoryCompression",
+   "revert": "Enable-MMAgent -MemoryCompression",
+   "grp": "Cache",
+   "req": [
+    "ram16"
+   ],
+   "help": {
+    "o": "Desliga a compressão de memória.",
+    "c": "Com 16 GB ou mais, o Windows quase não precisa comprimir RAM. Desligar economiza CPU.",
+    "r": "Com pouca RAM, deixe ligado.",
+    "u": "Liga a compressão de novo."
+   }
+  },
+  {
+   "t": "Menos processos svchost",
+   "d": "Agrupa serviços do Windows: dezenas de svchost.exe a menos.",
+   "fps": 0,
+   "low": 1,
+   "ram": "-100 a 300 MB",
+   "k": "e",
+   "src": "WinUtil",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "$kb=[int64]((Get-CimInstance Win32_PhysicalMemory|Measure Capacity -Sum).Sum/1KB); SetReg svchost 'HKLM:\\SYSTEM\\CurrentControlSet\\Control' SvcHostSplitThresholdInKB $kb",
+   "revert": "RestoreAll svchost",
+   "id": "svchost",
+   "tab": "ram",
+   "grp": "Cache",
+   "req": [
+    "ram16"
+   ],
+   "help": {
+    "o": "Junta serviços do Windows em menos processos.",
+    "c": "Ajusta SvcHostSplitThresholdInKB pra quantidade de RAM do PC: os serviços ficam agrupados em menos svchost.exe.",
+    "r": "Se um serviço travar, leva junto os do mesmo grupo (raro).",
+    "u": "Volta o valor padrão."
+   }
+  },
+  {
+   "tab": "gpu",
+   "id": "hags",
+   "t": "Agendamento acelerado de GPU",
+   "d": "Liga o HAGS. Menos carga na CPU pra mandar quadros.",
+   "fps": 1,
+   "low": 2,
+   "k": "m",
+   "src": "Evetech / TechSpot",
+   "safe": 1,
+   "kind": "toggle",
+   "reboot": "reboot",
+   "apply": "SetReg hags 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' HwSchMode 2",
+   "revert": "RestoreAll hags",
+   "grp": "Windows",
+   "req": [
+    "build19041"
+   ],
+   "help": {
+    "o": "Liga o agendamento de GPU acelerado por hardware.",
+    "c": "A própria GPU passa a organizar a fila de quadros, tirando trabalho da CPU. Necessário pro Frame Generation da NVIDIA.",
+    "r": "Em alguns jogos antigos piora 1–2%. Compare no Comparador.",
+    "u": "Volta ao valor original; precisa reiniciar."
+   }
+  },
+  {
+   "tab": "gpu",
+   "id": "overlays",
+   "t": "Desligar Xbox Game Bar e DVR",
+   "d": "Desliga gravação em segundo plano e a Game Bar. O overlay do Foguete continua.",
+   "fps": 1,
+   "low": 3,
+   "k": "m",
+   "src": "testes de comunidade",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "SetReg overlays 'HKCU:\\System\\GameConfigStore' GameDVR_Enabled 0; SetReg overlays 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR' AllowGameDVR 0; SetReg overlays 'HKCU:\\Software\\Microsoft\\GameBar' UseNexusForGameBarEnabled 0; SetReg overlays 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR' AppCaptureEnabled 0",
+   "revert": "RestoreAll overlays",
+   "grp": "Windows",
+   "req": [],
+   "help": {
+    "o": "Desliga a Xbox Game Bar e a gravação em segundo plano.",
+    "c": "Desliga o Game DVR, que fica gravando os últimos minutos do jogo, e a Game Bar.",
+    "r": "Você perde o Win+G e a gravação do Xbox.",
+    "u": "Tudo volta como estava."
+   }
+  },
+  {
+   "t": "Correção de piscadas (MPO off)",
+   "d": "Resolve tela piscando e travadinhas com 2 monitores. Use só se tiver o problema.",
+   "fps": 0,
+   "low": 2,
+   "k": "m",
+   "src": "NVIDIA (artigo de suporte)",
+   "safe": 1,
+   "kind": "toggle",
+   "reboot": "reboot",
+   "apply": "SetReg mpo 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Dwm' OverlayTestMode 5",
+   "revert": "RestoreAll mpo",
+   "id": "mpo",
+   "tab": "gpu",
+   "grp": "Windows",
+   "req": [],
+   "help": {
+    "o": "Desliga o Multiplane Overlay (correção).",
+    "c": "Correção conhecida pra tela piscando, travadinhas no navegador com jogo aberto em outro monitor e tela preta com 2 monitores.",
+    "r": "Só ative se tiver esses problemas. Precisa reiniciar.",
+    "u": "Remove a chave."
+   }
+  },
+  {
+   "tab": "gpu",
+   "id": "shader",
+   "t": "Limpar shader cache",
+   "d": "Apaga cache velho (NVIDIA, AMD e DirectX). Resolve travada depois de update de driver.",
+   "fps": 0,
+   "low": 3,
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "action",
+   "apply": "$t=0; foreach($p in \"$env:LOCALAPPDATA\\NVIDIA\\DXCache\",\"$env:LOCALAPPDATA\\NVIDIA\\GLCache\",\"$env:LOCALAPPDATA\\D3DSCache\",\"$env:LOCALAPPDATA\\NVIDIA Corporation\\NV_Cache\"){ if(Test-Path $p){ $t+=(Get-ChildItem $p -Recurse -Force -EA 0|Measure-Object Length -Sum).Sum; Get-ChildItem $p -Force -EA 0 | Remove-Item -Recurse -Force -EA 0 } }; 'Liberado: {0:N0} MB' -f ($t/1MB)",
+   "grp": "Windows",
+   "req": [],
+   "help": {
+    "o": "Apaga o cache de shaders velho.",
+    "c": "Limpa as pastas DXCache, GLCache, NV_Cache (NVIDIA), AMD DxCache e o cache do DirectX. Resolve travadas que aparecem depois de atualizar o driver.",
+    "r": "Na primeira vez que abrir cada jogo, ele recompila os shaders (pode demorar um pouco).",
+    "u": "Não precisa: o cache é recriado sozinho."
+   }
+  },
+  {
+   "tab": "gpu",
+   "id": "nvprof",
+   "t": "Perfil NVIDIA desempenho",
+   "d": "Passo a passo no Painel NVIDIA: energia \"Máximo desempenho\", shader cache 10 GB, baixa latência \"Ligado\".",
+   "fps": 2,
+   "low": 4,
+   "k": "m",
+   "src": "NVIDIA / TechOptimized",
+   "safe": 1,
+   "kind": "guide",
+   "steps": [
+    "Clique direito na área de trabalho → Painel de Controle NVIDIA",
+    "Gerenciar as configurações 3D → Configurações globais",
+    "Modo de gerenciamento de energia: Preferir desempenho máximo",
+    "Tamanho do cache do shader: 10 GB",
+    "Modo de baixa latência: Ligado",
+    "Filtragem de textura - Qualidade: Alto desempenho",
+    "Aplicar"
+   ],
+   "grp": "NVIDIA",
+   "req": [
+    "nvidia"
+   ],
+   "help": {
+    "o": "Configura o Painel NVIDIA pra desempenho.",
+    "c": "Passo a passo pro modo de energia \"desempenho máximo\", cache de shader grande e baixa latência.",
+    "r": "Mais consumo em repouso.",
+    "u": "Volte as opções no Painel NVIDIA → Restaurar."
+   }
+  },
+  {
+   "tab": "gpu",
+   "id": "uv",
+   "t": "Undervolt fácil (trava clock)",
+   "d": "Trava o clock máximo da GPU um pouco abaixo do turbo: mesma performance na prática, bem mais gelada e quieta.",
+   "fps": -1,
+   "low": 1,
+   "temp": "-8 a -12 °C",
+   "k": "m",
+   "src": "testes de comunidade RTX 20",
+   "safe": 1,
+   "kind": "toggle",
+   "boot": 1,
+   "apply": "nvidia-smi -lgc 300,1755 | Out-Null; if($LASTEXITCODE){throw 'nvidia-smi recusou (driver antigo?)'}",
+   "revert": "nvidia-smi -rgc | Out-Null",
+   "grp": "NVIDIA",
+   "req": [
+    "nvidia"
+   ],
+   "help": {
+    "o": "Trava o clock máximo da placa: menos voltagem, menos calor.",
+    "c": "Usa o nvidia-smi -lgc. Com o clock máximo um pouco abaixo do turbo, a placa usa um ponto mais baixo da curva de voltagem. Perda de FPS fica perto de 1%, mas a temperatura cai bastante.",
+    "r": "Sem risco de queimar: só limita. O Foguete reaplica a cada boot.",
+    "u": "nvidia-smi -rgc: volta o clock livre."
+   }
+  },
+  {
+   "tab": "gpu",
+   "id": "pl",
+   "t": "Power limit -10%",
+   "d": "Reduz o consumo máximo da GPU. Custa ~2% de FPS e baixa vários graus.",
+   "fps": -2,
+   "low": 0,
+   "temp": "-5 a -8 °C",
+   "k": "m",
+   "src": "Gamers Nexus (power scaling)",
+   "safe": 1,
+   "kind": "toggle",
+   "boot": 1,
+   "apply": "$d=[double](nvidia-smi --query-gpu=power.default_limit --format=csv,noheader,nounits); nvidia-smi -pl ([math]::Round($d*0.9)) | Out-Null; if($LASTEXITCODE){throw 'nvidia-smi recusou'}",
+   "revert": "$d=[double](nvidia-smi --query-gpu=power.default_limit --format=csv,noheader,nounits); nvidia-smi -pl ([math]::Round($d)) | Out-Null",
+   "grp": "NVIDIA",
+   "req": [
+    "nvidia"
+   ],
+   "help": {
+    "o": "Limita o consumo máximo da placa em 90%.",
+    "c": "nvidia-smi -pl ajusta o limite de potência. A placa segura o clock antes de bater no limite, esquenta menos e faz menos barulho.",
+    "r": "Perde ~2% de FPS em jogos pesados.",
+    "u": "Volta o limite padrão da placa."
+   }
+  },
+  {
+   "tab": "gpu",
+   "id": "rebar",
+   "t": "Resizable BAR",
+   "d": "Confere se está ligado. Se não, mostra o passo a passo da BIOS.",
+   "fps": 3,
+   "low": 4,
+   "k": "m",
+   "src": "Hardware Unboxed / TechPowerUp",
+   "safe": 1,
+   "kind": "check",
+   "check": "rebar",
+   "grp": "NVIDIA",
+   "req": [
+    "nvidia"
+   ],
+   "help": {
+    "o": "Confere o Resizable BAR.",
+    "c": "Lê o tamanho da janela BAR1 da placa. Se for 256 MB, está desligado; se for igual à VRAM, ligado.",
+    "r": "Só leitura.",
+    "u": "Nada a desfazer."
+   }
+  },
+  {
+   "t": "Perfil AMD desempenho",
+   "d": "Passo a passo no AMD Software: Anti-Lag, cache de shader e modo de energia.",
+   "fps": 2,
+   "low": 4,
+   "k": "m",
+   "src": "AMD",
+   "safe": 1,
+   "kind": "guide",
+   "steps": [
+    "Clique direito na área de trabalho → AMD Software",
+    "Jogos → Gráficos → Perfil: Personalizado",
+    "AMD Radeon Anti-Lag: Ligado",
+    "Cache de shader: Otimizado pela AMD",
+    "Desempenho → Ajuste: Automático → Ajuste de Overclock da GPU (se quiser)",
+    "Ative o Smart Access Memory na BIOS (equivale ao Resizable BAR)"
+   ],
+   "id": "amdprof",
+   "tab": "gpu",
+   "grp": "AMD",
+   "req": [
+    "amd"
+   ],
+   "help": {
+    "o": "Configura o AMD Software pra desempenho.",
+    "c": "Passo a passo: Anti-Lag, Radeon Boost/Chill conforme o jogo, e cache de shader.",
+    "r": "Nenhum.",
+    "u": "Restaure o perfil no AMD Software."
+   }
+  },
+  {
+   "t": "ULPS desligado",
+   "d": "Evita travadas da Radeon ao sair do modo de economia profunda.",
+   "fps": 0,
+   "low": 2,
+   "k": "e",
+   "src": "comunidade AMD",
+   "safe": 1,
+   "kind": "toggle",
+   "reboot": "reboot",
+   "apply": "Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}' -EA 0 | ? { (Get-ItemProperty $_.PSPath -Name EnableUlps -EA 0) } | % { SetReg ulps ($_.PSPath -replace '^Microsoft.PowerShell.Core\\\\Registry::','Registry::') EnableUlps 0 }",
+   "revert": "RestoreAll ulps",
+   "id": "ulps",
+   "tab": "gpu",
+   "grp": "AMD",
+   "req": [
+    "amd"
+   ],
+   "help": {
+    "o": "Desliga o ULPS (economia profunda) da AMD.",
+    "c": "O ULPS desliga partes da GPU em repouso. Em algumas placas causa travada ao voltar a carregar e problemas com 2 monitores.",
+    "r": "Mais consumo em repouso.",
+    "u": "Volta o valor original."
+   }
+  },
+  {
+   "tab": "disco",
+   "id": "trim",
+   "t": "TRIM no SSD",
+   "d": "Garante TRIM ligado e roda agora. SSD continua rápido com o tempo.",
+   "fps": 0,
+   "low": 2,
+   "k": "m",
+   "src": "Microsoft / AnandTech",
+   "safe": 1,
+   "kind": "action",
+   "apply": "fsutil behavior set DisableDeleteNotify 0 | Out-Null; Get-PhysicalDisk | ? MediaType -eq 'SSD' | Get-Disk | Get-Partition | ? DriveLetter | % { Optimize-Volume -DriveLetter $_.DriveLetter -ReTrim -EA 0 }; 'TRIM executado'",
+   "grp": "SSD",
+   "req": [
+    "ssd"
+   ],
+   "help": {
+    "o": "Garante que o TRIM está ligado e roda agora.",
+    "c": "Liga o TRIM (DisableDeleteNotify = 0) e manda o Windows avisar o SSD quais blocos estão livres. Mantém a velocidade de escrita alta com o tempo.",
+    "r": "Nenhum.",
+    "u": "Não precisa desfazer."
+   }
+  },
+  {
+   "tab": "disco",
+   "id": "ssdfree",
+   "t": "Espaço livre no SSD",
+   "d": "SSD de 256 GB cheio perde velocidade. Mostra quanto está livre e o que ocupa mais.",
+   "fps": 0,
+   "low": 4,
+   "k": "m",
+   "src": "AnandTech (SSD fill)",
+   "safe": 1,
+   "kind": "check",
+   "check": "ssd",
+   "grp": "SSD",
+   "req": [
+    "ssd"
+   ],
+   "help": {
+    "o": "Mostra quanto espaço tem no disco do sistema e o que ocupa mais.",
+    "c": "SSD perto de cheio perde velocidade de escrita. A recomendação é manter 15–20% livre.",
+    "r": "Só leitura.",
+    "u": "Nada a desfazer."
+   }
+  },
+  {
+   "tab": "disco",
+   "id": "defrag",
+   "t": "Desfragmentar HDD",
+   "d": "Desfragmenta só o HDD (nunca o SSD). Pode demorar; roda em segundo plano.",
+   "fps": 0,
+   "low": 2,
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "action",
+   "apply": "$n=0; Get-PhysicalDisk | ? MediaType -eq 'HDD' | Get-Disk | Get-Partition | ? DriveLetter | % { Optimize-Volume -DriveLetter $_.DriveLetter -Defrag -EA 0; $n++ }; \"$n disco(s) desfragmentado(s)\"",
+   "grp": "HDD",
+   "req": [
+    "hdd"
+   ],
+   "help": {
+    "o": "Desfragmenta só os HDDs.",
+    "c": "Roda o Optimize-Volume -Defrag só em discos mecânicos. Nunca toca no SSD.",
+    "r": "Pode demorar bastante; o HDD fica ocupado enquanto isso.",
+    "u": "Não precisa desfazer."
+   }
+  },
+  {
+   "tab": "disco",
+   "id": "index",
+   "t": "Sem indexação no HDD",
+   "d": "Para de indexar o HDD inteiro. Menos disco a 100%.",
+   "fps": 0,
+   "low": 2,
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "Get-PhysicalDisk | ? MediaType -eq 'HDD' | Get-Disk | Get-Partition | ? DriveLetter | % { $v=Get-CimInstance Win32_Volume -Filter \"DriveLetter='$($_.DriveLetter):'\"; if($v){ $v | Set-CimInstance -Property @{IndexingEnabled=$false} } }",
+   "revert": "Get-PhysicalDisk | ? MediaType -eq 'HDD' | Get-Disk | Get-Partition | ? DriveLetter | % { $v=Get-CimInstance Win32_Volume -Filter \"DriveLetter='$($_.DriveLetter):'\"; if($v){ $v | Set-CimInstance -Property @{IndexingEnabled=$true} } }",
+   "grp": "HDD",
+   "req": [
+    "hdd"
+   ],
+   "help": {
+    "o": "Para de indexar o HDD.",
+    "c": "Desliga a indexação de pesquisa nos volumes de HDD. Menos uso de disco do nada.",
+    "r": "A busca do Windows fica mais lenta pra arquivos do HDD.",
+    "u": "Liga a indexação de novo."
+   }
+  },
+  {
+   "tab": "disco",
+   "id": "clean",
+   "t": "Limpeza profunda",
+   "d": "Temp, cache, restos do Windows Update, logs e lixeira.",
+   "fps": 0,
+   "low": 0,
+   "space": "+5 a 25 GB",
+   "k": "e",
+   "src": "estimado",
+   "safe": 1,
+   "kind": "action",
+   "apply": "$b=(Get-PSDrive C).Free; foreach($p in \"$env:TEMP\",\"$env:WINDIR\\Temp\",\"$env:WINDIR\\Prefetch\",\"$env:LOCALAPPDATA\\CrashDumps\"){Get-ChildItem $p -Force -EA 0 | Remove-Item -Recurse -Force -EA 0}; Stop-Service wuauserv -Force -EA 0; Get-ChildItem \"$env:WINDIR\\SoftwareDistribution\\Download\" -Force -EA 0 | Remove-Item -Recurse -Force -EA 0; Start-Service wuauserv -EA 0; Clear-RecycleBin -Force -EA 0; Dism.exe /online /Cleanup-Image /StartComponentCleanup /Quiet | Out-Null; 'Liberado: {0:N1} GB' -f (((Get-PSDrive C).Free-$b)/1GB)",
+   "grp": "Limpeza",
+   "req": [],
+   "help": {
+    "o": "Limpeza profunda de arquivos inúteis.",
+    "c": "Apaga temporários, prefetch, dumps de erro, downloads antigos do Windows Update, esvazia a lixeira e roda a limpeza de componentes do DISM.",
+    "r": "A lixeira é esvaziada de vez.",
+    "u": "Não dá pra desfazer: o que foi apagado era lixo temporário."
+   }
+  },
+  {
+   "t": "Hibernação off",
+   "d": "Apaga o hiberfil.sys e libera vários GB no disco do sistema.",
+   "fps": 0,
+   "low": 0,
+   "space": "+ vários GB",
+   "k": "m",
+   "src": "Microsoft",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "powercfg -h off",
+   "revert": "powercfg -h on",
+   "id": "hiber",
+   "tab": "disco",
+   "grp": "Limpeza",
+   "req": [],
+   "help": {
+    "o": "Desliga a hibernação e libera o hiberfil.sys.",
+    "c": "powercfg -h off apaga o arquivo de hibernação (do tamanho de boa parte da sua RAM). Também desliga a Inicialização Rápida.",
+    "r": "Sem hibernar. O boot pode ficar 1–2 s mais lento com a Inicialização Rápida desligada.",
+    "u": "powercfg -h on."
+   }
+  },
+  {
+   "tab": "disco",
+   "id": "8dot3",
+   "t": "NTFS sem 8.3 e last access",
+   "d": "Menos escrita no disco a cada arquivo aberto.",
+   "fps": 0,
+   "low": 1,
+   "k": "e",
+   "src": "PC-Tuning",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "fsutil 8dot3name set 1 | Out-Null; fsutil behavior set disablelastaccess 1 | Out-Null",
+   "revert": "fsutil 8dot3name set 2 | Out-Null; fsutil behavior set disablelastaccess 2 | Out-Null",
+   "grp": "Sistema de arquivos",
+   "req": [],
+   "help": {
+    "o": "Menos escrita no disco a cada arquivo aberto.",
+    "c": "Desliga a criação de nomes curtos 8.3 e a atualização da \"data do último acesso\" no NTFS.",
+    "r": "Programas muito antigos (anos 90) podem precisar de nomes 8.3.",
+    "u": "Volta os dois ao padrão do sistema."
+   }
+  },
+  {
+   "tab": "rede",
+   "id": "nic",
+   "t": "Placa de rede em desempenho",
+   "d": "Desliga economia de energia, Green Ethernet e moderação de interrupção.",
+   "fps": 0,
+   "low": 1,
+   "ping": "-1 a -3 ms",
+   "k": "m",
+   "src": "PC-Tuning",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "Get-NetAdapter -Physical | % { Disable-NetAdapterPowerManagement -Name $_.Name -NoRestart -EA 0; foreach($k in '*EEE','*InterruptModeration','*FlowControl'){ Set-NetAdapterAdvancedProperty -Name $_.Name -RegistryKeyword $k -RegistryValue 0 -NoRestart -EA 0 }; Restart-NetAdapter -Name $_.Name -EA 0 }",
+   "revert": "Get-NetAdapter -Physical | % { Enable-NetAdapterPowerManagement -Name $_.Name -NoRestart -EA 0; foreach($k in '*EEE','*InterruptModeration','*FlowControl'){ Reset-NetAdapterAdvancedProperty -Name $_.Name -RegistryKeyword $k -NoRestart -EA 0 }; Restart-NetAdapter -Name $_.Name -EA 0 }",
+   "grp": "Cabo",
+   "req": [
+    "ethernet"
+   ],
+   "help": {
+    "o": "Deixa a placa de rede em modo desempenho.",
+    "c": "Desliga economia de energia, Energy Efficient Ethernet e moderação de interrupção. Os pacotes são tratados na hora.",
+    "r": "A placa reinicia (cai a internet por 2–3 s).",
+    "u": "Volta tudo ao padrão do driver."
+   }
+  },
+  {
+   "t": "Wi-Fi sem economia",
+   "d": "Adaptador sem fio fica sempre acordado: menos picos de ping.",
+   "fps": 0,
+   "low": 0,
+   "ping": "menos picos",
+   "k": "m",
+   "src": "comunidade",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "Get-NetAdapter -Physical | ? { $_.PhysicalMediaType -match '802.11' } | % { Disable-NetAdapterPowerManagement -Name $_.Name -EA 0 }",
+   "revert": "Get-NetAdapter -Physical | ? { $_.PhysicalMediaType -match '802.11' } | % { Enable-NetAdapterPowerManagement -Name $_.Name -EA 0 }",
+   "id": "wifipm",
+   "tab": "rede",
+   "grp": "Wi-Fi",
+   "req": [
+    "wifi"
+   ],
+   "help": {
+    "o": "Tira o Wi-Fi do modo economia.",
+    "c": "Desliga o gerenciamento de energia do adaptador sem fio. Menos picos de ping e quedas.",
+    "r": "Em notebook, a bateria dura um pouco menos.",
+    "u": "Volta o gerenciamento de energia."
+   }
+  },
+  {
+   "t": "Guia Wi-Fi pra jogo",
+   "d": "O que mais derruba o ping no Wi-Fi e como resolver.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "guia",
+   "safe": 1,
+   "kind": "guide",
+   "steps": [
+    "Use a rede 5 GHz (ou 6 GHz) do roteador, não a 2,4 GHz",
+    "Deixe o roteador à vista, sem paredes de concreto no meio",
+    "No roteador, escolha um canal livre (apps como WiFi Analyzer mostram)",
+    "Atualize o driver do adaptador Wi-Fi pelo site do fabricante",
+    "Se puder, use cabo: é a maior melhoria possível"
+   ],
+   "id": "wifitips",
+   "tab": "rede",
+   "grp": "Wi-Fi",
+   "req": [
+    "wifi"
+   ],
+   "help": {
+    "o": "Dicas que mais mudam o ping no Wi-Fi.",
+    "c": "Lista o que realmente faz diferença no sem fio.",
+    "r": "Nenhum.",
+    "u": "—"
+   }
+  },
+  {
+   "tab": "rede",
+   "id": "nagle",
+   "t": "Desligar Nagle",
+   "d": "Pacotes saem na hora, sem esperar juntar. Menos latência em jogo online.",
+   "fps": 0,
+   "low": 0,
+   "ping": "-2 a -10 ms",
+   "k": "m",
+   "src": "testes de comunidade",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces' | % { $p=$_.PSPath -replace '^Microsoft.PowerShell.Core\\\\Registry::','Registry::'; SetReg nagle $p TcpAckFrequency 1; SetReg nagle $p TCPNoDelay 1 }",
+   "revert": "RestoreAll nagle",
+   "grp": "Geral",
+   "req": [],
+   "help": {
+    "o": "Desliga o algoritmo de Nagle.",
+    "c": "Coloca TcpAckFrequency=1 e TCPNoDelay=1 em todas as interfaces: o Windows manda pacotes pequenos na hora, sem esperar juntar.",
+    "r": "Só afeta jogos que usam TCP (a maioria usa UDP). Sem risco.",
+    "u": "Volta cada valor original."
+   }
+  },
+  {
+   "t": "Sem limite de rede multimídia",
+   "d": "O Windows para de frear a rede quando tem áudio/vídeo tocando.",
+   "fps": 0,
+   "low": 1,
+   "ping": "menos variação",
+   "k": "e",
+   "src": "comunidade",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "$p='HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile'; SetReg netthr $p NetworkThrottlingIndex 4294967295; SetReg netthr $p SystemResponsiveness 10",
+   "revert": "RestoreAll netthr",
+   "id": "netthr",
+   "tab": "rede",
+   "grp": "Geral",
+   "req": [],
+   "help": {
+    "o": "Tira o limite de rede durante mídia/jogo.",
+    "c": "NetworkThrottlingIndex sem limite e SystemResponsiveness 10: o Windows reserva menos CPU pra tarefas de fundo e não limita a rede quando toca áudio/vídeo.",
+    "r": "Nenhum.",
+    "u": "Volta os valores originais."
+   }
+  },
+  {
+   "tab": "rede",
+   "id": "dns",
+   "t": "DNS Cloudflare",
+   "d": "Troca o DNS da operadora pelo 1.1.1.1. Sites e lobbies carregam mais rápido.",
+   "fps": 0,
+   "low": 0,
+   "ping": "carrega mais rápido",
+   "k": "m",
+   "src": "DNSPerf",
+   "safe": 1,
+   "kind": "toggle",
+   "apply": "Get-NetAdapter -Physical | ? Status -eq 'Up' | % { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses 1.1.1.1,1.0.0.1 }; Clear-DnsClientCache",
+   "revert": "Get-NetAdapter -Physical | % { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses }; Clear-DnsClientCache",
+   "grp": "Geral",
+   "req": [],
+   "help": {
+    "o": "Troca o DNS pelo Cloudflare 1.1.1.1.",
+    "c": "DNS rápido e sem filtro da operadora. Sites, lojas e lobbies resolvem os endereços mais rápido.",
+    "r": "Se sua empresa/escola usa DNS próprio, não use.",
+    "u": "Volta pro DNS automático da operadora."
+   }
+  },
+  {
+   "tab": "agressivo",
+   "id": "vbs",
+   "t": "Desligar VBS / Isolamento de núcleo",
+   "d": "Maior ganho em CPU Intel. Reduz a proteção contra alguns ataques de kernel.",
+   "fps": 5,
+   "low": 8,
+   "k": "m",
+   "src": "Tom's Hardware / PC Gamer",
+   "safe": 0,
+   "kind": "toggle",
+   "reboot": "reboot",
+   "apply": "SetReg vbs 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard' EnableVirtualizationBasedSecurity 0; SetReg vbs 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity' Enabled 0; bcdedit /set hypervisorlaunchtype off | Out-Null",
+   "revert": "RestoreAll vbs; bcdedit /set hypervisorlaunchtype auto | Out-Null",
+   "grp": "Segurança × FPS",
+   "req": [],
+   "help": {
+    "o": "Desliga a segurança por virtualização (VBS/HVCI).",
+    "c": "Desliga o Isolamento de Núcleo e o hypervisor. É o tweak com maior ganho em CPUs Intel, porque toda troca de contexto fica mais barata.",
+    "r": "Seu PC fica mais exposto a malwares de kernel. WSL2, Docker e alguns anti-cheats (Valorant/FACEIT no Win11) podem exigir VBS ligado.",
+    "u": "Liga VBS e hypervisor de novo; precisa reiniciar."
+   }
+  },
+  {
+   "tab": "agressivo",
+   "id": "spectre",
+   "t": "Desligar mitigações Spectre/Meltdown",
+   "d": "Ganho em jogos que puxam muito CPU. Menos proteção contra ataques de CPU.",
+   "fps": 2,
+   "low": 4,
+   "k": "m",
+   "src": "Phoronix / testes Intel 12ª",
+   "safe": 0,
+   "kind": "toggle",
+   "reboot": "reboot",
+   "apply": "$p='HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management'; SetReg spectre $p FeatureSettingsOverride 3; SetReg spectre $p FeatureSettingsOverrideMask 3",
+   "revert": "RestoreAll spectre",
+   "grp": "Segurança × FPS",
+   "req": [],
+   "help": {
+    "o": "Desliga mitigações Spectre/Meltdown.",
+    "c": "FeatureSettingsOverride = 3: o kernel para de usar proteções contra ataques de canal lateral. Ganho maior em jogos que puxam muito CPU.",
+    "r": "Menos proteção. Não use em PC de trabalho/compartilhado.",
+    "u": "Volta os valores originais; precisa reiniciar."
+   }
+  },
+  {
+   "tab": "agressivo",
+   "id": "wu",
+   "t": "Pausar Windows Update (35 dias)",
+   "d": "Sem update baixando no meio do jogo. O Foguete avisa quando for reativar.",
+   "fps": 0,
+   "low": 3,
+   "k": "e",
+   "src": "estimado",
+   "safe": 0,
+   "kind": "toggle",
+   "apply": "$s=(Get-Date).ToUniversalTime(); $e=$s.AddDays(35); $f='yyyy-MM-ddTHH:mm:ssZ'; $p='HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings'; foreach($n in 'PauseUpdatesStartTime','PauseFeatureUpdatesStartTime','PauseQualityUpdatesStartTime'){SetReg wu $p $n $s.ToString($f) String}; foreach($n in 'PauseUpdatesExpiryTime','PauseFeatureUpdatesEndTime','PauseQualityUpdatesEndTime'){SetReg wu $p $n $e.ToString($f) String}",
+   "revert": "RestoreAll wu",
+   "grp": "Sistema",
+   "req": [],
+   "help": {
+    "o": "Pausa o Windows Update por 35 dias.",
+    "c": "Grava as datas de pausa do Windows Update: nada baixa nem instala no meio do jogo.",
+    "r": "Você fica sem correções de segurança no período. O Foguete avisa.",
+    "u": "Remove a pausa."
+   }
+  },
+  {
+   "tab": "agressivo",
+   "id": "services",
+   "t": "Serviços enxutos",
+   "d": "Coloca ~20 serviços inúteis em manual ou desligado (fax, Xbox, mapas, telefone, registro remoto…).",
+   "fps": 1,
+   "low": 3,
+   "ram": "-300 MB",
+   "k": "e",
+   "src": "WinUtil / PC-Tuning",
+   "safe": 0,
+   "kind": "toggle",
+   "apply": "foreach($s in 'Fax','RetailDemo','RemoteRegistry','MapsBroker','lfsvc','wisvc','WerSvc','DiagTrack'){SetSvc services $s Disabled}; foreach($s in 'XblAuthManager','XblGameSave','XboxNetApiSvc','XboxGipSvc','PhoneSvc','TrkWks','SharedAccess','WpcMonSvc','SEMgrSvc','PcaSvc','WSearch'){SetSvc services $s Manual}",
+   "revert": "RestoreAll services",
+   "grp": "Sistema",
+   "req": [],
+   "help": {
+    "o": "Coloca serviços pouco usados em manual ou desligado.",
+    "c": "Desliga Fax, demo de loja, registro remoto, mapas, localização, relatórios; deixa em manual Xbox, telefone, rastreio de links e outros. Em manual, o serviço ainda liga se algo precisar.",
+    "r": "Se usar Xbox app ou impressora estranha, algo pode precisar ser ligado de novo.",
+    "u": "Cada serviço volta ao tipo de inicialização original."
+   }
+  },
+  {
+   "tab": "agressivo",
+   "id": "hpet",
+   "t": "Dynamic tick desligado",
+   "d": "Timer do sistema mais constante. Em alguns PCs melhora o frame time, em outros não: compare no Comparador de jogos.",
+   "fps": 1,
+   "low": 3,
+   "k": "m",
+   "src": "resultado varia muito",
+   "safe": 0,
+   "kind": "toggle",
+   "reboot": "reboot",
+   "apply": "bcdedit /deletevalue useplatformclock 2>$null | Out-Null; bcdedit /set disabledynamictick yes | Out-Null",
+   "revert": "bcdedit /deletevalue disabledynamictick | Out-Null",
+   "grp": "Sistema",
+   "req": [],
+   "help": {
+    "o": "Desliga o dynamic tick do kernel.",
+    "c": "O timer do sistema passa a bater em intervalo fixo. Em alguns PCs o frame time fica mais liso; em outros não muda nada.",
+    "r": "Gasta um pouco mais de energia. Teste no Comparador.",
+    "u": "Remove a opção do boot."
+   }
+  },
+  {
+   "tab": "agressivo",
+   "id": "debloat",
+   "t": "Debloat pesado",
+   "d": "Remove apps que vêm com o Windows (Notícias, Clipchamp, Paciência, Dicas, Feedback, Mapas…). Pra voltar, só reinstalando pela loja.",
+   "fps": 0,
+   "low": 1,
+   "ram": "-200 MB",
+   "k": "e",
+   "src": "WinUtil",
+   "safe": 0,
+   "kind": "action",
+   "apply": "$n=0; foreach($a in 'Microsoft.BingNews','Clipchamp.Clipchamp','Microsoft.MicrosoftSolitaireCollection','Microsoft.GetHelp','Microsoft.Getstarted','Microsoft.WindowsFeedbackHub','Microsoft.WindowsMaps','Microsoft.People','Microsoft.Microsoft3DViewer','Microsoft.MixedReality.Portal','Microsoft.SkypeApp','Microsoft.ZuneVideo','Microsoft.MicrosoftOfficeHub','Microsoft.549981C3F5F10','Microsoft.Todos','Microsoft.PowerAutomateDesktop'){ Get-AppxPackage -AllUsers $a -EA 0 | % { Remove-AppxPackage $_ -AllUsers -EA 0; $n++ }; Get-AppxProvisionedPackage -Online -EA 0 | ? DisplayName -eq $a | Remove-AppxProvisionedPackage -Online -EA 0 | Out-Null }; \"$n app(s) removido(s)\"",
+   "grp": "Sistema",
+   "req": [],
+   "help": {
+    "o": "Remove apps que vêm de fábrica no Windows.",
+    "c": "Remove Notícias, Clipchamp, Paciência, Dicas, Hub de Comentários, Mapas, Pessoas, Skype, Office Hub, Cortana, To Do e Power Automate de todos os usuários.",
+    "r": "Pra voltar, só reinstalando pela Microsoft Store.",
+    "u": "Reinstale pela Microsoft Store."
+   }
+  },
+  {
+   "t": "Reparar arquivos do Windows (SFC)",
+   "d": "Verifica e conserta arquivos do sistema corrompidos.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "Microsoft",
+   "safe": 1,
+   "kind": "action",
+   "apply": "$o=sfc /scannow | Out-String; if($o -match 'did not find|não encontrou'){'Nenhum problema encontrado'}elseif($o -match 'repaired|reparou'){'Arquivos reparados'}else{'Verificação concluída'}",
+   "id": "sfc",
+   "tab": "ferramentas",
+   "grp": "Reparo",
+   "req": [],
+   "help": {
+    "o": "Verifica e repara arquivos do Windows.",
+    "c": "Roda o sfc /scannow, que compara os arquivos do sistema com a cópia original e repara os corrompidos.",
+    "r": "Demora de 5 a 15 minutos.",
+    "u": "Não precisa desfazer."
+   }
+  },
+  {
+   "t": "Reparar imagem do Windows (DISM)",
+   "d": "Conserta a base do Windows quando o SFC não resolve.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "Microsoft",
+   "safe": 1,
+   "kind": "action",
+   "apply": "DISM /Online /Cleanup-Image /RestoreHealth | Out-Null; 'Imagem do Windows verificada e reparada'",
+   "id": "dism",
+   "tab": "ferramentas",
+   "grp": "Reparo",
+   "req": [],
+   "help": {
+    "o": "Repara a imagem do Windows.",
+    "c": "DISM /RestoreHealth baixa da Microsoft e substitui componentes danificados. Use se o SFC não resolver.",
+    "r": "Demora até 20 minutos e usa internet.",
+    "u": "Não precisa desfazer."
+   }
+  },
+  {
+   "t": "Checar disco no próximo boot",
+   "d": "Corrige erros do sistema de arquivos ao reiniciar.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "Microsoft",
+   "safe": 1,
+   "kind": "action",
+   "apply": "cmd /c \"echo Y| chkdsk $env:SystemDrive /f\" | Out-Null; 'Checagem agendada pro próximo boot'",
+   "id": "chkdsk",
+   "tab": "ferramentas",
+   "grp": "Reparo",
+   "req": [],
+   "help": {
+    "o": "Agenda uma checagem do disco no próximo boot.",
+    "c": "chkdsk /f no disco do sistema: corrige erros do sistema de arquivos.",
+    "r": "O próximo boot demora mais.",
+    "u": "Não precisa desfazer."
+   }
+  },
+  {
+   "t": "Resetar rede",
+   "d": "Resolve internet estranha: reseta Winsock, TCP/IP e DNS.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "Microsoft",
+   "safe": 1,
+   "kind": "action",
+   "reboot": "reboot",
+   "apply": "netsh winsock reset | Out-Null; netsh int ip reset | Out-Null; ipconfig /flushdns | Out-Null; 'Rede resetada — reinicie o PC'",
+   "id": "netreset",
+   "tab": "ferramentas",
+   "grp": "Rede",
+   "req": [],
+   "help": {
+    "o": "Reseta a pilha de rede do Windows.",
+    "c": "Winsock reset, reset do TCP/IP e limpeza do cache DNS. Resolve internet que não conecta ou fica estranha.",
+    "r": "Precisa reiniciar. Configurações de IP fixo são perdidas.",
+    "u": "Não precisa desfazer."
+   }
+  },
+  {
+   "t": "Limpar cache DNS",
+   "d": "Resolve site ou lobby que não carrega.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "Microsoft",
+   "safe": 1,
+   "kind": "action",
+   "apply": "Clear-DnsClientCache; 'Cache DNS limpo'",
+   "id": "dnsflush",
+   "tab": "ferramentas",
+   "grp": "Rede",
+   "req": [],
+   "help": {
+    "o": "Limpa o cache de DNS.",
+    "c": "ipconfig /flushdns: apaga endereços salvos. Resolve site que não abre depois de mudança.",
+    "r": "Nenhum.",
+    "u": "Não precisa."
+   }
+  },
+  {
+   "t": "Criar ponto de restauração",
+   "d": "Um retrato do Windows agora, pra voltar se precisar.",
+   "fps": 0,
+   "low": 0,
+   "k": "e",
+   "src": "Microsoft",
+   "safe": 1,
+   "kind": "action",
+   "apply": "New-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -PropertyType DWord -Force | Out-Null; Enable-ComputerRestore -Drive \"$env:SystemDrive\\\"; Checkpoint-Computer -Description 'Foguete - manual' -RestorePointType MODIFY_SETTINGS; 'Ponto de restauração criado'",
+   "id": "rpoint",
+   "tab": "ferramentas",
+   "grp": "Segurança",
+   "req": [],
+   "help": {
+    "o": "Cria um ponto de restauração agora.",
+    "c": "Um retrato das configurações do Windows. Se algo der errado, dá pra voltar por Iniciar → \"Criar um ponto de restauração\" → Restauração do Sistema.",
+    "r": "Ocupa um pouco de espaço.",
+    "u": "Os pontos antigos são apagados sozinhos pelo Windows."
+   }
+  }
+ ]
+}
