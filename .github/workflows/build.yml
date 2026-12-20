@@ -99,10 +99,21 @@ jobs:
           "Janelas do app:"; $wins
           if (-not ($wins -match '^Foguete Overlay \| visivel=True')) { throw 'overlay não está visível' }
           if (-not ($wins -match '^Foguete \| visivel=True')) { throw 'janela principal não está visível' }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $bd = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $bd.Width, $bd.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($bd.Location, [System.Drawing.Point]::Empty, $bd.Size)
+          $bmp.Save("$env:RUNNER_TEMP\tela.png"); "print: $($bd.Width)x$($bd.Height)"
           Get-Process foguete*, FogueteHw -EA 0 | Select-Object Name, Id, WorkingSet64 | Format-Table -AutoSize
           Stop-Process -Name FogueteHw, foguete -Force -EA 0
           "OK"
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tela
+          path: ${{ runner.temp }}/tela.png
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: Foguete-setup
