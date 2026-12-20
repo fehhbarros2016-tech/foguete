@@ -224,10 +224,16 @@ async function runDeck(title,ops){
   const place=cur=>ops.forEach((_,i)=>{const e=$('dk'+i),k=i-cur;if(!e||k<0)return;e.style.zIndex=100-k;e.style.opacity=k>2?0:1;e.style.transform=`translateY(${k*24}px) scale(${1-k*.07})`;e.style.filter=k?`blur(${k*2.5}px) brightness(${1-k*.15})`:'none'});
   place(0); await sleep(120);
   let ok=0,fail=0;
+  if(REAL&&ops.some(o=>o.on&&o.o.kind!=='check')){
+    $('deckSub').textContent='Antes de mexer: ponto de restauração do Windows';
+    $('deckFoot').innerHTML='Criando ponto de restauração… pode levar até 1 min <button class="btn sm" id="rpSkip" style="margin-left:8px">Pular</button>';
+    const r=await Promise.race([inv('restore_point_now').catch(e=>'falhou: '+e),new Promise(res=>$('rpSkip').onclick=()=>res('pulado por você'))]);
+    if(r!=='ok'&&r!=='já criado hoje')log('Ponto de restauração: '+r+' (cada item continua com backup próprio)');
+    $('deckFoot').textContent=r==='ok'?'✓ Ponto de restauração criado':r==='já criado hoje'?'Ponto de restauração de hoje já existe':'Ponto de restauração: '+r+' · seguindo com backup por item';
+  }
   for(let i=0;i<n;i++){
     const x=ops[i],e=$('dk'+i);
     $('deckSub').textContent=`${i+1} de ${n} · ${x.o.t}`; e.classList.add('reading');
-    if(i===0&&REAL&&ops.some(o=>o.on)) $('deckFoot').textContent='Criando ponto de restauração…';
     try{ const [out]=await Promise.all([execOp(x),sleep(per)]); ok++; log(`${x.o.kind==='action'?'Executado':x.on?'Ligado':'Desligado'}: ${x.o.t}${out?` — ${out}`:''}`); $('deckFoot').textContent=out||'✓ '+x.o.t; if(x.o.reboot&&x.on){needReboot=true;LS.set('reboot',true)} }
     catch(err){ fail++; e.classList.add('fail'); log(`Erro em ${x.o.t}: ${err}`); $('deckFoot').textContent='✗ '+String(err).slice(0,120); await sleep(600) }
     e.classList.remove('reading'); e.classList.add('done'); $('deckBar').style.width=((i+1)/n*100)+'%';
@@ -546,7 +552,7 @@ $('rescan2').onclick=()=>{$('drawer').classList.remove('on');boot(true)};
 
 /* ============ atualização ============ */
 const cmpV=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<3;i++)if((a[i]||0)!==(b[i]||0))return(a[i]||0)-(b[i]||0);return 0};
-let VER='0.3.4';
+let VER='0.3.5';
 async function checkUpdate(manual){
   $('vChk').textContent=new Date().toLocaleString('pt-BR');
   let r;try{r=REAL?await inv('check_update'):{current:VER,latest:[]}}catch{if(manual)toast('Sem conexão com o servidor de atualização');return}

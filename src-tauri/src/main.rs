@@ -161,19 +161,35 @@ fn tweaks_state(app: TState<'_, App>) -> Value {
     json!({ "active": st.active, "sensors_off": st.sensors_off })
 }
 
-fn restore_point(app: &App) {
-    let today = format!("{:?}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86400).unwrap_or(0));
-    if app.st.lock().unwrap().restore_day == today {
-        return;
-    }
-    let r = ps(r#"New-Item 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Force -EA 0 | Out-Null; New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -PropertyType DWord -Force | Out-Null
+fn restore_ps(desc: &str, secs: u32) -> String {
+    format!(r#"New-Item 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Force -EA 0 | Out-Null
+New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -PropertyType DWord -Force -EA 0 | Out-Null
+if(-not (Get-Command Checkpoint-Computer -EA 0)){{ 'sem ponto de restauração neste Windows'; return }}
 Enable-ComputerRestore -Drive "$env:SystemDrive\" -EA 0
-Checkpoint-Computer -Description 'Foguete - antes de otimizar' -RestorePointType MODIFY_SETTINGS"#);
-    if r.is_ok() {
+Start-Service VSS -EA 0
+$j = Start-Job {{ Checkpoint-Computer -Description '{desc}' -RestorePointType MODIFY_SETTINGS -EA Stop; 'ok' }}
+if(Wait-Job $j -Timeout {secs}){{ try {{ Receive-Job $j -EA Stop }} catch {{ 'falhou: ' + $_.Exception.Message }} }} else {{ Stop-Job $j -EA 0; 'demorou demais (pulado)' }}
+Remove-Job $j -Force -EA 0"#)
+}
+
+fn today() -> String {
+    format!("{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86400).unwrap_or(0))
+}
+
+/// Ponto de restauração antes de aplicar (uma vez por dia, no máximo 90 s).
+#[tauri::command]
+async fn restore_point_now(app: TState<'_, App>) -> Result<String, String> {
+    if app.st.lock().unwrap().restore_day == today() {
+        return Ok("já criado hoje".into());
+    }
+    let out = tauri::async_runtime::spawn_blocking(|| ps(&restore_ps("Foguete - antes de otimizar", 90))).await.map_err(|e| e.to_string())??;
+    util::log(&format!("ponto de restauração: {out}"));
+    if out.trim() == "ok" {
         let mut st = app.st.lock().unwrap();
-        st.restore_day = today;
+        st.restore_day = today();
         st.save();
     }
+    Ok(out)
 }
 
 #[tauri::command]
@@ -182,9 +198,6 @@ async fn apply_tweak(handle: AppHandle, id: String, on: bool) -> Result<String, 
         let app = handle.state::<App>();
         let t = tweak(&id).ok_or("otimização desconhecida")?;
         let kind = t["kind"].as_str().unwrap_or("toggle");
-        if on && kind != "check" {
-            restore_point(&app);
-        }
         let script = if on { t["apply"].as_str() } else { t["revert"].as_str() }.unwrap_or("");
         let out = if script.is_empty() { String::new() } else { ps(script)? };
         // efeitos que o próprio app mantém vivos
@@ -455,13 +468,7 @@ fn b64(data: &[u8]) -> String {
 #[tauri::command]
 async fn baseline(app: TState<'_, App>) -> Result<String, String> {
     let active = app.st.lock().unwrap().active.clone();
-    let out = tauri::async_runtime::spawn_blocking(|| {
-        ps(r#"New-Item 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Force -EA 0 | Out-Null; New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -PropertyType DWord -Force | Out-Null
-Enable-ComputerRestore -Drive "$env:SystemDrive\" -EA 0
-try { Checkpoint-Computer -Description 'Foguete - como era antes' -RestorePointType MODIFY_SETTINGS; 'ok' } catch { 'sem ponto: ' + $_.Exception.Message }"#)
-    })
-    .await
-    .map_err(|e| e.to_string())??;
+    let out = tauri::async_runtime::spawn_blocking(|| ps(&restore_ps("Foguete - como era antes", 90))).await.map_err(|e| e.to_string())??;
     let info = json!({ "date": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0), "restore_point": out, "active_before": active });
     let _ = std::fs::write(util::data_dir().join("baseline.json"), serde_json::to_string_pretty(&info).unwrap());
     Ok(out)
@@ -811,7 +818,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_info, live, set_active, tweaks_state, apply_tweak, run_check, processes, kill_process, startup_list, set_startup,
             get_curves, set_curves, set_sensors, set_overlay, overlay_edit, load_tests, save_game, delete_game, open_tests_folder,
-            check_update, install_update, version, set_autostart, autostart_on, baseline, alert_popup, set_tray_close, export_profile, running_apps, game_tweak, fps_limit, schedule_list, schedule_set, installed_programs, uninstall_program, ping_test, overlay_state, overlay_state
+            check_update, install_update, version, set_autostart, autostart_on, baseline, alert_popup, set_tray_close, export_profile, running_apps, game_tweak, fps_limit, schedule_list, schedule_set, installed_programs, uninstall_program, ping_test, overlay_state, restore_point_now, overlay_state
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Foguete");
