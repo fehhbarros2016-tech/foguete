@@ -316,8 +316,8 @@ input[type=range]{accent-color:var(--g);width:110px;padding:0;border:0;backgroun
 @keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 .alertpop .ic{width:36px;height:36px;border-radius:9px;background:var(--r);display:grid;place-items:center;flex:none}
 .alertpop p{color:#f3b4b4;font-size:12px;margin-top:2px}
-.toast{position:fixed;bottom:18px;left:18px;z-index:99;padding:9px 14px;border-radius:8px;background:var(--bg4);border:1px solid var(--line2);transform:translateY(80px);transition:.25s;max-width:420px}
-.toast.on{transform:translateY(0)}
+.toast{position:fixed;top:88px;left:50%;z-index:99;padding:9px 14px;border-radius:2px;background:var(--bg4);border:1px solid var(--line2);transform:translate(-50%,-20px);opacity:0;transition:.2s;max-width:460px;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.toast.on{transform:translate(-50%,0);opacity:1}
 
 /* cantos retos nas áreas estruturais (cards continuam arredondados) */
 .panel,.tm,.tm-detail,.note,.sess,.mbox,.deckbox,.infobox,.warnbox,.search,.seg,.seg button,.btn,input,select,.side-gm,.applybar,.gm-hero,.gm-ico,.dr-box,.alertpop,.toast,.tag,.pill,.state,.chiplist span,.field .lab,.curve,.fanitem,.tip,.tip .ic,.upd,.demo,kbd,.bar,.bar i,.deck-bar,.deck-bar i,.bs,.ck i,.q{border-radius:2px}

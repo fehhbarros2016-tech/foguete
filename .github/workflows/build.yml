@@ -73,10 +73,22 @@ jobs:
           "CPU=$($inf.cpu) | GPU=$($inf.gpu) | MB=$($inf.mb) | RAM=$($inf.ramGb) GB $($inf.ramSpd) MT/s ($($inf.ramSticks) pentes) | OS=$($inf.os) | erros=$($inf.errors | ConvertTo-Json -Compress)"
           $bad = $j.PSObject.Properties | ? { $_.Name -like 'sintaxe:*' }
           if ($bad) { throw "scripts com erro de sintaxe: $($bad.Name -join ', ')" }
-          # app completo
-          $app = Start-Process $exe.FullName -PassThru
-          Start-Sleep 12
+          # PresentMon (FPS): confere se as opções que o app usa são aceitas
+          $pmExe = "$env:ProgramFiles\Foguete\bin\PresentMon.exe"
+          $pmOut = & $pmExe --output_stdout --no_console_stats --stop_existing_session --session_name FogueteCI --v1_metrics --timed 4 --terminate_after_timed 2>&1 | Select-Object -First 4
+          "PresentMon:"; $pmOut
+          if ($pmOut -match 'error|invalid|unrecognized|não reconhec') { throw "PresentMon recusou as opções: $pmOut" }
+          # app completo + overlay
+          $app = Start-Process $exe.FullName -ArgumentList '--overlay' -PassThru
+          Start-Sleep 15
           if ($app.HasExited) { throw "app fechou sozinho (código $($app.ExitCode))" }
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); }'
+          $ov = [W]::FindWindow($null, 'Foguete Overlay')
+          "Overlay janela: $ov visível: $([W]::IsWindowVisible($ov))"
+          if ($ov -eq [IntPtr]::Zero) { throw 'overlay não abriu' }
+          $mw = [W]::FindWindow($null, 'Foguete')
+          "Janela principal: $mw visível: $([W]::IsWindowVisible($mw))"
+          if ($mw -eq [IntPtr]::Zero) { throw 'janela principal não abriu' }
           Get-Process foguete*, FogueteHw -EA 0 | Select-Object Name, Id, WorkingSet64 | Format-Table -AutoSize
           Stop-Process -Name FogueteHw, foguete -Force -EA 0
           "OK"

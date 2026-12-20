@@ -316,6 +316,7 @@ fn overlay_toggle(handle: &AppHandle, on: Option<bool>) -> bool {
     app.hw.lock().unwrap().overlay = on;
     if on {
         if handle.get_webview_window("overlay").is_none() {
+            // posição salva (canto superior esquerdo por padrão)
             if let Ok(w) = WebviewWindowBuilder::new(handle, "overlay", WebviewUrl::App("overlay.html".into()))
                 .title("Foguete Overlay")
                 .transparent(true)
@@ -341,12 +342,12 @@ fn overlay_toggle(handle: &AppHandle, on: Option<bool>) -> bool {
 }
 
 #[tauri::command]
-fn set_overlay(handle: AppHandle, on: bool) -> bool {
+async fn set_overlay(handle: AppHandle, on: bool) -> bool {
     overlay_toggle(&handle, Some(on))
 }
 
 #[tauri::command]
-fn overlay_edit(handle: AppHandle, on: bool) {
+async fn overlay_edit(handle: AppHandle, on: bool) {
     if let Some(w) = handle.get_webview_window("overlay") {
         let _ = w.set_ignore_cursor_events(!on);
         if on {
@@ -465,7 +466,7 @@ fn hash_encode(s: &str) -> String {
 
 /// Janelinha de alerta por cima de tudo (inclusive do jogo em janela/sem borda).
 #[tauri::command]
-fn alert_popup(handle: AppHandle, title: String, text: String) {
+async fn alert_popup(handle: AppHandle, title: String, text: String) {
     if let Some(w) = handle.get_webview_window("alert") {
         let _ = w.close();
     }
@@ -647,6 +648,11 @@ async fn ping_test(hosts: Vec<String>) -> Vec<Value> {
 }
 
 #[tauri::command]
+fn overlay_state(app: TState<'_, App>) -> bool {
+    app.hw.lock().unwrap().overlay
+}
+
+#[tauri::command]
 fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
@@ -762,6 +768,9 @@ fn main() {
                 }
             });
 
+            if std::env::args().any(|a| a == "--overlay") {
+                overlay_toggle(app.handle(), Some(true));
+            }
             if std::env::args().any(|a| a == "--tray") {
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.hide();
@@ -794,7 +803,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_info, live, set_active, tweaks_state, apply_tweak, run_check, processes, kill_process, startup_list, set_startup,
             get_curves, set_curves, set_sensors, set_overlay, overlay_edit, load_tests, save_game, delete_game, open_tests_folder,
-            check_update, install_update, version, set_autostart, autostart_on, baseline, alert_popup, set_tray_close, export_profile, running_apps, game_tweak, fps_limit, schedule_list, schedule_set, installed_programs, uninstall_program, ping_test
+            check_update, install_update, version, set_autostart, autostart_on, baseline, alert_popup, set_tray_close, export_profile, running_apps, game_tweak, fps_limit, schedule_list, schedule_set, installed_programs, uninstall_program, ping_test, overlay_state, overlay_state
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Foguete");

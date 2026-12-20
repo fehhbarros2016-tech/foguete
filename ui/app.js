@@ -96,7 +96,7 @@ function renderSide(){
     stat('GPU',L.gpu==null?'—':Math.round(L.gpu),'%',L.gpu_t,L.gpu,esc(short(I.gpu))+(L.gpu_clk?` · ${Math.round(L.gpu_clk)} MHz`:''),'c')+
     stat('RAM',num(L.ram_used,1),` / ${Math.round(L.ram_total||I.ramGb||0)} GB`,null,L.ram_used/(L.ram_total||1)*100,`${I.ramSpd||'—'} MT/s`)+
     stat('VRAM',L.vram==null?'—':(L.vram/1024).toFixed(1),` / ${vt.toFixed(0)} GB`,null,L.vram!=null?L.vram/1024/vt*100:null)+
-    stat('FPS',L.fps?Math.round(L.fps):'—','',null,null,L.fps?`1% low ${Math.round(L.low)} · ${esc(L.fps_app||'')}`:'Ligue o overlay pra medir')+
+    stat('FPS',L.fps?Math.round(L.fps):'—','',null,null,L.fps?`1% low ${Math.round(L.low)} · ${esc(L.fps_app||'')}`:ovlOn?esc(L.fps_err||'Nenhum jogo rodando agora'):'Ligue o overlay pra medir')+
     `<div class="st"><div class="st-top"><span class="lb">Rede</span><span class="v">${L.ping??'—'}<small>ms</small></span><span class="t mut">${fanSvg(fanMax?Math.max(.2,1.6-fanMax/1600):0,13)} ${fanMax?Math.round(fanMax)+' RPM':'—'}</span></div><div class="st-sub">${esc(I.sysFree!=null?`C: ${I.sysFree} GB livres`:'')}</div></div>`;
 }
 
@@ -544,7 +544,7 @@ $('rescan2').onclick=()=>{$('drawer').classList.remove('on');boot(true)};
 
 /* ============ atualização ============ */
 const cmpV=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<3;i++)if((a[i]||0)!==(b[i]||0))return(a[i]||0)-(b[i]||0);return 0};
-let VER='0.3.2';
+let VER='0.3.3';
 async function checkUpdate(manual){
   $('vChk').textContent=new Date().toLocaleString('pt-BR');
   let r;try{r=REAL?await inv('check_update'):{current:VER,latest:[]}}catch{if(manual)toast('Sem conexão com o servidor de atualização');return}
@@ -681,7 +681,7 @@ addEventListener('resize',()=>{drawCurve();drawTChart()});
 /* ============ início ============ */
 function renderAll(){CAPS=computeCaps(INFO||{});renderSide();renderOpts();renderGM();renderFps();renderPerGame();initAlerts();renderLog();go(page)}
 (async()=>{
-  if(REAL){try{VER=await inv('version')}catch{}inv('autostart_on').then(v=>$('cfAuto').classList.toggle('on',v)).catch(()=>{})}
+  if(REAL){try{VER=await inv('version')}catch{}inv('overlay_state').then(v=>{ovlOn=v;$('btnOvl').style.color=v?'var(--g)':''}).catch(()=>{});inv('autostart_on').then(v=>$('cfAuto').classList.toggle('on',v)).catch(()=>{})}
   $('ver').textContent='v'+VER;$('vInst').textContent=VER;
   $('sideStats').innerHTML='<div class="sk" style="height:300px"></div>';
   await Promise.all([loadCatalog(),loadCurves(),loadGames()]);

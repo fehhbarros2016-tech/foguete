@@ -38,6 +38,7 @@ pub struct Live {
     pub fps: Option<f32>,
     pub low: Option<f32>,
     pub fps_app: Option<String>,
+    pub fps_err: Option<String>,
     pub ping: Option<u32>,
     pub standby_mb: Option<u64>,
     pub sensors: bool,
@@ -345,10 +346,15 @@ pub fn shutdown(hw: &Hw) {
 
 /* -------- PresentMon: só roda com o overlay ligado -------- */
 fn pm_supervisor(hw: Hw, exe: PathBuf) {
+    let mut last_start: Option<Instant> = None;
+    let mut fails = 0u32;
     loop {
         let want = hw.lock().unwrap().overlay && exe.exists();
         let running = hw.lock().unwrap().pm.is_some();
-        if want && !running {
+        let wait = Duration::from_secs(if fails > 3 { 30 } else { 3 });
+        if want && !running && last_start.is_none_or(|t| t.elapsed() > wait) {
+            if last_start.is_some_and(|t| t.elapsed() < Duration::from_secs(10)) { fails += 1 } else { fails = 0 }
+            last_start = Some(Instant::now());
             let c = hidden(
                 Command::new(&exe)
                     .args(["--output_stdout", "--no_console_stats", "--stop_existing_session", "--session_name", "FogueteFPS", "--v1_metrics"])
@@ -357,6 +363,9 @@ fn pm_supervisor(hw: Hw, exe: PathBuf) {
                     .stderr(Stdio::null()),
             )
             .spawn();
+            if let Err(e) = &c {
+                hw.lock().unwrap().live.fps_err = Some(format!("PresentMon não abriu: {e}"));
+            }
             if let Ok(mut c) = c {
                 let out = c.stdout.take().unwrap();
                 hw.lock().unwrap().pm = Some(c);
@@ -405,6 +414,9 @@ fn pm_reader(hw: Hw, out: std::process::ChildStdout) {
     }
     let mut g = hw.lock().unwrap();
     g.pm = None;
+    if app_i.is_none() {
+        g.live.fps_err = Some("PresentMon fechou sem mandar dados".into());
+    }
 }
 
 fn update_fps(hw: &Hw) {
