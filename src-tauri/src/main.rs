@@ -317,7 +317,7 @@ fn overlay_toggle(handle: &AppHandle, on: Option<bool>) -> bool {
     if on {
         if handle.get_webview_window("overlay").is_none() {
             // posição salva (canto superior esquerdo por padrão)
-            if let Ok(w) = WebviewWindowBuilder::new(handle, "overlay", WebviewUrl::App("overlay.html".into()))
+            match WebviewWindowBuilder::new(handle, "overlay", WebviewUrl::App("overlay.html".into()))
                 .title("Foguete Overlay")
                 .transparent(true)
                 .decorations(false)
@@ -330,7 +330,14 @@ fn overlay_toggle(handle: &AppHandle, on: Option<bool>) -> bool {
                 .position(14.0, 14.0)
                 .build()
             {
-                let _ = w.set_ignore_cursor_events(true);
+                Ok(w) => {
+                    util::log("overlay aberto");
+                    if let Err(e) = w.set_ignore_cursor_events(true) { util::log(&format!("overlay ignore_cursor: {e}")); }
+                }
+                Err(e) => {
+                    util::log(&format!("overlay falhou: {e}"));
+                    app.hw.lock().unwrap().live.fps_err = Some(format!("overlay não abriu: {e}"));
+                }
             }
         } else if let Some(w) = handle.get_webview_window("overlay") {
             let _ = w.show();
@@ -476,7 +483,7 @@ async fn alert_popup(handle: AppHandle, title: String, text: String) {
         x = m.size().width as f64 / sc - 370.0;
     }
     let url = format!("alert.html#{}", hash_encode(&format!("{title}\n{text}")));
-    let _ = WebviewWindowBuilder::new(&handle, "alert", WebviewUrl::App(url.into()))
+    let r = WebviewWindowBuilder::new(&handle, "alert", WebviewUrl::App(url.into()))
         .title("Foguete alerta")
         .transparent(true)
         .decorations(false)
@@ -488,6 +495,7 @@ async fn alert_popup(handle: AppHandle, title: String, text: String) {
         .inner_size(360.0, 90.0)
         .position(x, y)
         .build();
+    if let Err(e) = r { util::log(&format!("alerta falhou: {e}")); }
 }
 
 #[tauri::command]

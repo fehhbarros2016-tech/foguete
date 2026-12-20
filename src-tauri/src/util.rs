@@ -202,3 +202,16 @@ pub fn mem_lists() -> Option<(u64, u64)> {
 pub fn purge_standby() -> bool {
     false
 }
+
+/// Log simples em %APPDATA%\\Foguete\\foguete.log
+pub fn log(msg: &str) {
+    use std::io::Write;
+    let p = data_dir().join("foguete.log");
+    if std::fs::metadata(&p).map(|m| m.len() > 512_000).unwrap_or(false) {
+        let _ = std::fs::remove_file(&p);
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let _ = writeln!(f, "{t} {msg}");
+    }
+}
