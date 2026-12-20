@@ -1426,7 +1426,7 @@
    "src": "Microsoft",
    "safe": 1,
    "kind": "action",
-   "apply": "New-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -PropertyType DWord -Force | Out-Null; Enable-ComputerRestore -Drive \"$env:SystemDrive\\\"; Checkpoint-Computer -Description 'Foguete - manual' -RestorePointType MODIFY_SETTINGS; 'Ponto de restauração criado'",
+   "apply": "New-Item 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore' -Force -EA 0 | Out-Null; New-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -PropertyType DWord -Force | Out-Null; Enable-ComputerRestore -Drive \"$env:SystemDrive\\\"; Checkpoint-Computer -Description 'Foguete - manual' -RestorePointType MODIFY_SETTINGS; 'Ponto de restauração criado'",
    "id": "rpoint",
    "tab": "ferramentas",
    "grp": "Segurança",

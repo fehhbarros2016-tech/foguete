@@ -481,11 +481,13 @@ function beep(){try{ac=ac||new AudioContext();const v=AL.vol/100*.35,t=ac.curren
   o.start(t);o.stop(t+1.6)}catch{}}
 function showAlert(title,text){
   if(AL.sound)beep();
-  if(REAL&&AL.top)inv('alert_popup',{title,text}).catch(()=>{});
+  // app em foco: aviso dentro da janela; fora de foco (jogando): janelinha por cima de tudo
+  if(REAL&&AL.top&&(paused||document.hidden)){inv('alert_popup',{title,text}).catch(()=>{});return}
   const p=$('alertpop');p.innerHTML=`<div class="ic">${svg(ICO.temp,20).replace('currentColor','#fff')}</div><div class="grow"><b>${esc(title)}</b><p>${esc(text)}</p></div><button class="btn sm" id="alX">OK</button>`;
   p.classList.remove('on');void p.offsetWidth;p.classList.add('on');$('alX').onclick=()=>p.classList.remove('on');
 }
 function checkAlerts(){
+  if(!$('boot').hidden)return;
   const dmax=Math.max(0,...(L.disks||[]).map(d=>d.v));
   const hot=L.cpu_t>=AL.cpu?['CPU',L.cpu_t,AL.cpu]:L.gpu_t>=AL.gpu?['Placa de vídeo',L.gpu_t,AL.gpu]:dmax>=AL.ssd?['Disco',dmax,AL.ssd]:null;
   if(hot&&Date.now()-lastAlert>AL.rep*1000){lastAlert=Date.now();showAlert(`${hot[0]} em ${Math.round(hot[1])} °C`,`Passou do seu limite de ${hot[2]} °C. Veja as dicas na aba Temperatura.`)}
@@ -544,7 +546,7 @@ $('rescan2').onclick=()=>{$('drawer').classList.remove('on');boot(true)};
 
 /* ============ atualização ============ */
 const cmpV=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<3;i++)if((a[i]||0)!==(b[i]||0))return(a[i]||0)-(b[i]||0);return 0};
-let VER='0.3.3';
+let VER='0.3.4';
 async function checkUpdate(manual){
   $('vChk').textContent=new Date().toLocaleString('pt-BR');
   let r;try{r=REAL?await inv('check_update'):{current:VER,latest:[]}}catch{if(manual)toast('Sem conexão com o servidor de atualização');return}

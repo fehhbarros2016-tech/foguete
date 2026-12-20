@@ -166,7 +166,7 @@ fn restore_point(app: &App) {
     if app.st.lock().unwrap().restore_day == today {
         return;
     }
-    let r = ps(r#"New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -PropertyType DWord -Force | Out-Null
+    let r = ps(r#"New-Item 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Force -EA 0 | Out-Null; New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -PropertyType DWord -Force | Out-Null
 Enable-ComputerRestore -Drive "$env:SystemDrive\" -EA 0
 Checkpoint-Computer -Description 'Foguete - antes de otimizar' -RestorePointType MODIFY_SETTINGS"#);
     if r.is_ok() {
@@ -456,7 +456,7 @@ fn b64(data: &[u8]) -> String {
 async fn baseline(app: TState<'_, App>) -> Result<String, String> {
     let active = app.st.lock().unwrap().active.clone();
     let out = tauri::async_runtime::spawn_blocking(|| {
-        ps(r#"New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -PropertyType DWord -Force | Out-Null
+        ps(r#"New-Item 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Force -EA 0 | Out-Null; New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Name SystemRestorePointCreationFrequency -Value 0 -PropertyType DWord -Force | Out-Null
 Enable-ComputerRestore -Drive "$env:SystemDrive\" -EA 0
 try { Checkpoint-Computer -Description 'Foguete - como era antes' -RestorePointType MODIFY_SETTINGS; 'ok' } catch { 'sem ponto: ' + $_.Exception.Message }"#)
     })
