@@ -82,14 +82,23 @@ jobs:
           $app = Start-Process $exe.FullName -ArgumentList '--overlay' -PassThru
           Start-Sleep 15
           if ($app.HasExited) { throw "app fechou sozinho (código $($app.ExitCode))" }
-          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); }'
-          $ov = [W]::FindWindow($null, 'Foguete Overlay')
-          "Overlay janela: $ov visível: $([W]::IsWindowVisible($ov))"
-          "Log do app:"; Get-Content "$env:APPDATA\Foguete\foguete.log" -EA 0
-          if ($ov -eq [IntPtr]::Zero) { throw 'overlay não abriu' }
-          $mw = [W]::FindWindow($null, 'Foguete')
-          "Janela principal: $mw visível: $([W]::IsWindowVisible($mw))"
-          if ($mw -eq [IntPtr]::Zero) { throw 'janela principal não abriu' }
+          $cs = @"
+          using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+          public class WL {
+            delegate bool EP(IntPtr h, IntPtr l);
+            [DllImport("user32.dll")] static extern bool EnumWindows(EP f, IntPtr l);
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+            public static List<string> Of(uint pid) { var r = new List<string>(); EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid) { var sb = new StringBuilder(256); GetWindowText(h, sb, 256); if (sb.Length > 0) r.Add(sb + " | visivel=" + IsWindowVisible(h) + " | exstyle=0x" + GetWindowLong(h, -20).ToString("X")); } return true; }, IntPtr.Zero); return r; }
+          }
+          "@
+          Add-Type -TypeDefinition ($cs -replace '(?m)^ {10}','')
+          $wins = [WL]::Of([uint32]$app.Id)
+          "Janelas do app:"; $wins
+          if (-not ($wins -match '^Foguete Overlay \| visivel=True')) { throw 'overlay não está visível' }
+          if (-not ($wins -match '^Foguete \| visivel=True')) { throw 'janela principal não está visível' }
           Get-Process foguete*, FogueteHw -EA 0 | Select-Object Name, Id, WorkingSet64 | Format-Table -AutoSize
           Stop-Process -Name FogueteHw, foguete -Force -EA 0
           "OK"
