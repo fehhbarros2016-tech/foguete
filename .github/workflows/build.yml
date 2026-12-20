@@ -104,6 +104,10 @@ jobs:
           $bmp = New-Object System.Drawing.Bitmap $bd.Width, $bd.Height
           [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($bd.Location, [System.Drawing.Point]::Empty, $bd.Size)
           $bmp.Save("$env:RUNNER_TEMP\tela.png"); "print: $($bd.Width)x$($bd.Height)"
+          $sm = New-Object System.Drawing.Bitmap ([int]($bd.Width/2)), ([int]($bd.Height/2))
+          $g = [System.Drawing.Graphics]::FromImage($sm); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($bmp, 0, 0, $sm.Width, $sm.Height)
+          $ms = New-Object IO.MemoryStream; $sm.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+          "TELA_B64_INICIO"; [Convert]::ToBase64String($ms.ToArray()) -split '(.{8000})' | ? { $_ }; "TELA_B64_FIM"
           Get-Process foguete*, FogueteHw -EA 0 | Select-Object Name, Id, WorkingSet64 | Format-Table -AutoSize
           Stop-Process -Name FogueteHw, foguete -Force -EA 0
           "OK"
